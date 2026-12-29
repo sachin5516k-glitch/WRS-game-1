@@ -110,7 +110,7 @@ const LEVELS = Object.freeze({
     dawnDuration: 75,
     coupledRings: true,
     ambientTint: "rgba(84, 120, 168, 0.1)",
-    contamination: { enabled: true, maxSpores: 7, spawnInterval: 2.0 },
+    contamination: { enabled: true, maxSpores: 6, spawnInterval: 2.4 },
     rings: [
       {
         id: "outer",
@@ -268,6 +268,12 @@ function computeTriangulation(state, level) {
   state.allRingsAligned = allValid;
   state.triangulation.convergence = Math.round((totalScore / level.rings.length) * 100);
   state.triangulation.valid = allValid;
+}
+
+function switchLevel(state, levelId) {
+  if (!LEVELS[levelId]) return;
+  state.currentLevelId = levelId;
+  resetLevelState(state);
 }
 
 const HUD_CONTROLS = Object.freeze([
