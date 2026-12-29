@@ -277,11 +277,93 @@ function switchLevel(state, levelId) {
 }
 
 const HUD_CONTROLS = Object.freeze([
-  { id: "rot-ccw", label: "↺ -15°", x: 430, y: 656, w: 84, h: 32 },
-  { id: "rot-cw", label: "↻ +15°", x: 524, y: 656, w: 84, h: 32 },
-  { id: "pause", label: "Pause (P)", x: 672, y: 656, w: 96, h: 32 },
-  { id: "restart", label: "Restart (R)", x: 778, y: 656, w: 108, h: 32 }
+  { id: "rot-ccw", label: "↺ -15°", x: 380, y: 656, w: 84, h: 32 },
+  { id: "rot-cw", label: "↻ +15°", x: 472, y: 656, w: 84, h: 32 },
+  { id: "pause", label: "Pause (P)", x: 604, y: 656, w: 96, h: 32 },
+  { id: "restart", label: "Restart (R)", x: 708, y: 656, w: 108, h: 32 },
+  { id: "mute", label: "Mute (M)", x: 824, y: 656, w: 88, h: 32 }
 ]);
+
+class SoundManager {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+    this.volume = 0.3;
+    this.ambienceStarted = false;
+    this.ambienceGain = null;
+  }
+
+  init() {
+    if (this.ctx) return;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    this.ctx = new AudioCtx();
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    if (this.ambienceGain && this.ctx) {
+      this.ambienceGain.gain.setTargetAtTime(this.muted ? 0 : 0.04, this.ctx.currentTime, 0.08);
+    }
+  }
+
+  startAmbience() {
+    this.init();
+    if (!this.ctx || this.ambienceStarted) return;
+    this.ambienceStarted = true;
+    try {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 110;
+      gain.gain.value = this.muted ? 0 : 0.04;
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start();
+      this.ambienceGain = gain;
+    } catch (_) {
+      // Ignore audio restrictions
+    }
+  }
+
+  playTone(freq, duration = 0.12, type = "triangle", gainVal = 0.12) {
+    if (this.muted) return;
+    this.init();
+    if (!this.ctx) return;
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(gainVal * this.volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    } catch (_) {
+      // Graceful fallback when audio is disabled
+    }
+  }
+
+  playRotate() {
+    this.playTone(320, 0.05, "triangle", 0.08);
+  }
+
+  playLock() {
+    this.playTone(587.33, 0.22, "sine", 0.16);
+  }
+
+  playVictory() {
+    this.playTone(523.25, 0.25, "sine", 0.18);
+    setTimeout(() => this.playTone(659.25, 0.35, "sine", 0.18), 110);
+  }
+
+  playFailure() {
+    this.playTone(196, 0.4, "sawtooth", 0.14);
+  }
+}
 
 class AssetLoader {
   constructor() {
@@ -324,9 +406,10 @@ class AssetLoader {
 }
 
 class InputManager {
-  constructor(canvas, state) {
+  constructor(canvas, state, sound) {
     this.canvas = canvas;
     this.state = state;
+    this.sound = sound;
     this.bindEvents();
   }
 
@@ -377,6 +460,8 @@ class InputManager {
       this.state.isPaused = !this.state.isPaused;
     } else if (controlId === "restart") {
       resetLevelState(this.state);
+    } else if (controlId === "mute" && this.sound) {
+      this.sound.toggleMute();
     }
   }
 
@@ -1782,8 +1867,9 @@ class Game {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
     this.state = createInitialGameState();
+    this.sound = new SoundManager();
     this.assets = new AssetLoader();
-    this.input = new InputManager(canvas, this.state);
+    this.input = new InputManager(canvas, this.state, this.sound);
     this.scene = new ConservatoryScene();
     this.lastTimestamp = 0;
     this.rafId = 0;
