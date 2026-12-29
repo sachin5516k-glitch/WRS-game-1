@@ -35,10 +35,18 @@ const CONFIG = Object.freeze({
   }),
   ASTROLABE: Object.freeze({
     centerX: 640,
-    centerY: 360,
+    centerY: 340,
     outerRadius: 195,
     midRadius: 140,
     innerRadius: 82
+  }),
+  BEAM: Object.freeze({
+    centerX: 640,
+    y: 584,
+    halfLength: 170,
+    safeHalfWidth: 56,
+    criticalHalfWidth: 142,
+    maxTilt: 0.28
   }),
   MOTE_COUNT: 28
 });
@@ -159,6 +167,18 @@ function createInitialGameState() {
       bearingsDeg: levelConfig.rings.map(() => 0),
       targetBearingsDeg: levelConfig.rings.map((r) => Math.round((normalizeAngle(r.targetAngle) * 180) / Math.PI))
     },
+    beam: {
+      angle: 0,
+      angularVel: 0
+    },
+    crystal: {
+      offsetX: 0,
+      vx: 0,
+      fallY: 0,
+      stability: 100,
+      status: "stable",
+      fallen: false
+    },
     isDraggingRing: false,
     dragLastPointerAngle: 0,
     pointer: {
@@ -173,6 +193,7 @@ function createInitialGameState() {
 
 function resetLevelState(state) {
   const levelConfig = LEVELS[state.currentLevelId];
+  state.phase = "running";
   state.isPaused = false;
   state.selectedRingIndex = 0;
   state.isDraggingRing = false;
@@ -182,6 +203,14 @@ function resetLevelState(state) {
   state.allRingsAligned = false;
   state.triangulation.convergence = 0;
   state.triangulation.valid = false;
+  state.beam.angle = 0;
+  state.beam.angularVel = 0;
+  state.crystal.offsetX = 0;
+  state.crystal.vx = 0;
+  state.crystal.fallY = 0;
+  state.crystal.stability = 100;
+  state.crystal.status = "stable";
+  state.crystal.fallen = false;
 }
 
 function computeTriangulation(state, level) {
@@ -459,6 +488,7 @@ class ConservatoryScene {
     });
 
     computeTriangulation(state, level);
+    this.updateCrystalPhysics(dt, state, level);
 
     for (const mote of this.motes) {
       mote.y -= mote.speedY * dt;
@@ -466,6 +496,57 @@ class ConservatoryScene {
       if (mote.y < -10) {
         mote.y = CONFIG.LOGICAL_HEIGHT + 10;
       }
+    }
+  }
+
+  updateCrystalPhysics(dt, state, level) {
+    if (state.crystal.fallen) {
+      state.crystal.fallY += 260 * dt;
+      return;
+    }
+
+    // Ring misalignment exerts physical torque on the balance beam
+    let torque = 0;
+    level.rings.forEach((ring, idx) => {
+      if (!state.ringAligned[idx]) {
+        const err = shortestAngleDiff(state.ringAngles[idx], ring.targetAngle);
+        torque += Math.sin(err) * 0.14;
+      }
+    });
+
+    // Player counter-tilt controls (Z / C or , / .)
+    if (state.keys.KeyZ || state.keys.Comma) torque -= 0.55;
+    if (state.keys.KeyC || state.keys.Period) torque += 0.55;
+
+    state.beam.angularVel += (torque - state.beam.angle * 2.2 - state.beam.angularVel * 3.0) * dt;
+    state.beam.angle = Math.max(
+      -CONFIG.BEAM.maxTilt,
+      Math.min(CONFIG.BEAM.maxTilt, state.beam.angle + state.beam.angularVel * dt)
+    );
+
+    // Crystal sliding physics along tilted beam
+    const accel = Math.sin(state.beam.angle) * 440 - state.crystal.vx * 1.9;
+    state.crystal.vx += accel * dt;
+    state.crystal.offsetX += state.crystal.vx * dt;
+
+    const absX = Math.abs(state.crystal.offsetX);
+    if (absX > CONFIG.BEAM.halfLength) {
+      state.crystal.fallen = true;
+      state.crystal.status = "fallen";
+      state.crystal.stability = 0;
+      state.phase = "failed";
+      return;
+    }
+
+    if (absX <= CONFIG.BEAM.safeHalfWidth) {
+      state.crystal.status = "stable";
+      state.crystal.stability = Math.min(100, state.crystal.stability + 18 * dt);
+    } else if (absX <= CONFIG.BEAM.criticalHalfWidth) {
+      state.crystal.status = "warning";
+      state.crystal.stability = Math.max(0, state.crystal.stability - 14 * dt);
+    } else {
+      state.crystal.status = "critical";
+      state.crystal.stability = Math.max(0, state.crystal.stability - 32 * dt);
     }
   }
 
@@ -484,11 +565,14 @@ class ConservatoryScene {
     this.drawTriangulationOverlay(ctx, state, level);
     this.drawMotes(ctx);
     this.drawAstrolabe(ctx, state, level);
+    this.drawCrystalBeamPayload(ctx, state);
     this.drawHeader(ctx, w, level);
     this.drawTriangulationHUD(ctx, state, level);
     this.drawControlsHUD(ctx, state, level);
     if (state.isPaused) {
       this.drawPauseOverlay(ctx, w, h);
+    } else if (state.phase === "failed") {
+      this.drawFailureOverlay(ctx, w, h);
     }
   }
 
@@ -1001,6 +1085,96 @@ class ConservatoryScene {
       ? `VALID LOCK (${state.triangulation.convergence}%)`
       : `CONVERGENCE: ${state.triangulation.convergence}%`;
     ctx.fillText(statusText, x + 12, y + 114);
+    ctx.restore();
+  }
+
+  drawCrystalBeamPayload(ctx, state) {
+    const bx = CONFIG.BEAM.centerX;
+    const by = CONFIG.BEAM.y;
+    const half = CONFIG.BEAM.halfLength;
+    const safe = CONFIG.BEAM.safeHalfWidth;
+    const crit = CONFIG.BEAM.criticalHalfWidth;
+
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.rotate(state.beam.angle);
+
+    // Safe zone highlight
+    ctx.fillStyle = "rgba(126, 232, 250, 0.12)";
+    ctx.fillRect(-safe, -6, safe * 2, 12);
+
+    // Tilting brass beam
+    ctx.strokeStyle = CONFIG.PALETTE.brass;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-half, 0);
+    ctx.lineTo(half, 0);
+    ctx.stroke();
+
+    // Critical boundary markers
+    ctx.strokeStyle = "#e06d53";
+    ctx.lineWidth = 2;
+    for (const sign of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(sign * crit, -8);
+      ctx.lineTo(sign * crit, 8);
+      ctx.stroke();
+    }
+
+    // Crystal payload
+    const cx = state.crystal.offsetX;
+    const cy = -14 + state.crystal.fallY;
+    const isWarn = state.crystal.status === "warning" || state.crystal.status === "critical";
+    const glowColor = isWarn ? "rgba(224, 109, 83, 0.45)" : CONFIG.PALETTE.crystalGlow;
+
+    const cGlow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 26);
+    cGlow.addColorStop(0, glowColor);
+    cGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = cGlow;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = isWarn ? "#f29e74" : CONFIG.PALETTE.crystal;
+    ctx.strokeStyle = CONFIG.PALETTE.parchment;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 13);
+    ctx.lineTo(cx + 9, cy);
+    ctx.lineTo(cx, cy + 11);
+    ctx.lineTo(cx - 9, cy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Stability indicator bar
+    ctx.save();
+    ctx.fillStyle = CONFIG.PALETTE.mutedText;
+    ctx.font = "12px Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.fillText(
+      `Crystal Stability: ${Math.round(state.crystal.stability)}% (${state.crystal.status.toUpperCase()})  |  Tilt: Z / C`,
+      bx,
+      by + 28
+    );
+    ctx.restore();
+  }
+
+  drawFailureOverlay(ctx, w, h) {
+    ctx.save();
+    ctx.fillStyle = "rgba(18, 8, 8, 0.72)";
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#f29e74";
+    ctx.font = "600 30px Georgia, serif";
+    ctx.fillText("Crystal Payload Lost", w / 2, h / 2 - 12);
+
+    ctx.fillStyle = CONFIG.PALETTE.parchment;
+    ctx.font = "15px Georgia, serif";
+    ctx.fillText("The crystal slid beyond the critical boundary • Press R to restart", w / 2, h / 2 + 20);
     ctx.restore();
   }
 }
