@@ -1,8 +1,11 @@
 export class UI {
     constructor() {
+        this.levelEl = document.getElementById('hud-level');
         this.altitudeEl = document.getElementById('hud-altitude');
+        this.tempEl = document.getElementById('hud-temp');
         this.pressureEl = document.getElementById('hud-pressure');
-        this.boilingEl = document.getElementById('hud-boiling');
+        this.bridgeEl = document.getElementById('hud-bridge');
+        this.shadowWarnEl = document.getElementById('hud-shadow-warn');
         this.hudEl = document.getElementById('hud');
         this.mainMenuEl = document.getElementById('main-menu');
 
@@ -62,9 +65,15 @@ export class UI {
         this.hudEl?.classList.remove('hidden');
     }
 
-    updateHypsometer({ altitude, pressure, boilingPoint }) {
+    updateHypsometer({ altitude, pressure, temperature, bridgeActivated }, levelIndex = 0, shadowNear = false) {
+        if (this.levelEl) this.levelEl.textContent = levelIndex + 1;
         if (this.altitudeEl) this.altitudeEl.textContent = altitude;
+        if (this.tempEl) this.tempEl.textContent = temperature ?? 20;
         if (this.pressureEl) this.pressureEl.textContent = pressure;
-        if (this.boilingEl) this.boilingEl.textContent = boilingPoint;
+        if (this.bridgeEl) this.bridgeEl.textContent = bridgeActivated ? 'ACTIVE' : 'LOCKED';
+        if (this.shadowWarnEl) {
+            this.shadowWarnEl.textContent = shadowNear ? 'Shadow: NEAR!' : 'Shadow: SAFE';
+            this.shadowWarnEl.style.color = shadowNear ? '#ff6b35' : '#e8f4fc';
+        }
     }
 }

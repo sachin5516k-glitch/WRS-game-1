@@ -11,9 +11,13 @@
         <canvas id="gameCanvas" width="960" height="540"></canvas>
 
         <div id="hud" class="hidden">
-            <div class="hud-item">Altitude: <span id="hud-altitude">0</span> m</div>
-            <div class="hud-item">Pressure: <span id="hud-pressure">101.3</span> kPa</div>
-            <div class="hud-item">Boiling Pt: <span id="hud-boiling">100.0</span> °C</div>
+            <div class="hud-item">Lv: <span id="hud-level">1</span></div>
+            <div class="hud-item">Alt: <span id="hud-altitude">0</span>m</div>
+            <div class="hud-item">Temp: <span id="hud-temp">20</span>°C</div>
+            <div class="hud-item">Press: <span id="hud-pressure">101.3</span>kPa</div>
+            <div class="hud-item">Bridge: <span id="hud-bridge">LOCKED</span></div>
+            <div class="hud-item" id="hud-shadow-warn">Shadow: SAFE</div>
+            <button id="btn-pause" class="hud-btn" type="button">PAUSE</button>
             <button id="btn-menu-return" class="hud-btn" type="button">MENU</button>
         </div>
 
