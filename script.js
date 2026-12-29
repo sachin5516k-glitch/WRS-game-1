@@ -188,6 +188,7 @@ function createInitialGameState() {
     energy: CONFIG.ENERGY.max,
     dawnRemaining: levelConfig.dawnDuration,
     failReason: null,
+    winHoldTimer: 0,
     spores: [],
     sporeSpawnTimer: 0,
     contaminationLevel: 0,
@@ -229,6 +230,7 @@ function resetLevelState(state) {
   state.energy = CONFIG.ENERGY.max;
   state.dawnRemaining = levelConfig.dawnDuration;
   state.failReason = null;
+  state.winHoldTimer = 0;
   state.spores = [];
   state.sporeSpawnTimer = 0;
   state.contaminationLevel = 0;
@@ -542,6 +544,15 @@ class ConservatoryScene {
     this.updateCrystalPhysics(dt, state, level);
     this.updateSpores(dt, state, level);
 
+    if (state.triangulation.valid && state.crystal.status === "stable" && !state.crystal.fallen) {
+      state.winHoldTimer += dt;
+      if (state.winHoldTimer >= 1.2) {
+        state.phase = "won";
+      }
+    } else {
+      state.winHoldTimer = 0;
+    }
+
     for (const mote of this.motes) {
       mote.y -= mote.speedY * dt;
       mote.x += Math.sin(state.elapsedTime * 0.8 + mote.driftPhase) * 8 * dt;
@@ -703,11 +714,16 @@ class ConservatoryScene {
     this.drawEnergyHUD(ctx, w, state);
     this.drawDawnHUD(ctx, w, state, level);
     this.drawContaminationHUD(ctx, state, level);
+    if (state.currentLevelId === 1 && state.phase === "running") {
+      this.drawTutorialBanner(ctx, state);
+    }
     this.drawControlsHUD(ctx, state, level);
     if (state.isPaused) {
       this.drawPauseOverlay(ctx, w, h);
     } else if (state.phase === "failed") {
       this.drawFailureOverlay(ctx, w, h, state);
+    } else if (state.phase === "won") {
+      this.drawWinOverlay(ctx, w, h, state);
     }
   }
 
@@ -1415,6 +1431,55 @@ class ConservatoryScene {
         ? `CONTAMINATED (${Math.round(state.contaminationLevel)}%)`
         : `Spore Drift: ${Math.round(state.contaminationLevel)}%`;
     ctx.fillText(status, x + 12, y + 29);
+    ctx.restore();
+  }
+
+  drawTutorialBanner(ctx, state) {
+    const alignedCount = state.ringAligned.filter(Boolean).length;
+    let tip = "Step 1: Select a ring (Click or 1-3) and rotate (Drag or A/D) toward its target bearing.";
+    if (alignedCount > 0 && !state.triangulation.valid) {
+      tip = `Step 2: ${alignedCount}/3 rings locked. Align all 3 before dawn while conserving energy.`;
+    } else if (state.triangulation.valid && state.crystal.status !== "stable") {
+      tip = "Step 3: Center the crystal in the cyan safe zone using Z / C!";
+    } else if (state.triangulation.valid && state.crystal.status === "stable") {
+      tip = "Hold steady! Locking celestial resonance...";
+    }
+
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(12, 22, 19, 0.85)";
+    ctx.strokeStyle = CONFIG.PALETTE.brassDim;
+    ctx.lineWidth = 1;
+    ctx.fillRect(320, 96, 640, 28);
+    ctx.strokeRect(320, 96, 640, 28);
+
+    ctx.fillStyle = CONFIG.PALETTE.parchment;
+    ctx.font = "12px Georgia, serif";
+    ctx.fillText(tip, CONFIG.LOGICAL_WIDTH / 2, 114);
+    ctx.restore();
+  }
+
+  drawWinOverlay(ctx, w, h, state) {
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 22, 18, 0.78)";
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = CONFIG.PALETTE.crystal;
+    ctx.font = "600 30px Georgia, serif";
+    ctx.fillText("Star Triangulation Complete!", w / 2, h / 2 - 22);
+
+    ctx.fillStyle = CONFIG.PALETTE.parchment;
+    ctx.font = "15px Georgia, serif";
+    ctx.fillText(
+      `Dawn Remaining: ${Math.ceil(state.dawnRemaining)}s  •  Energy Left: ${Math.round(state.energy)}%`,
+      w / 2,
+      h / 2 + 12
+    );
+
+    ctx.fillStyle = CONFIG.PALETTE.mutedText;
+    ctx.font = "14px Georgia, serif";
+    ctx.fillText("Press R to replay", w / 2, h / 2 + 44);
     ctx.restore();
   }
 
