@@ -30,6 +30,26 @@ export class Game {
         this.player = new Player(120, this.height - 120);
 
         this.snowParticles = this.createSnowParticles(90);
+        this.input = { left: false, right: false, jump: false };
+        this.bindInput();
+    }
+
+    bindInput() {
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.input.left = true;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') this.input.right = true;
+            if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+                this.input.jump = true;
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.input.left = false;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') this.input.right = false;
+            if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+                this.input.jump = false;
+            }
+        });
     }
 
     createSnowParticles(count) {
@@ -97,7 +117,7 @@ export class Game {
 
         if (this.state !== 'playing') return;
 
-        this.player.update(dt, this.physics);
+        this.player.update(dt, this.physics, this.input);
         this.hazards.update(dt);
         this.hypsometer.update(this.player.y, this.height);
         this.ui.updateHypsometer(this.hypsometer.getReadings());
