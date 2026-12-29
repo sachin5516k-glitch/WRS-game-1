@@ -32,6 +32,42 @@ export class LevelManager {
                     { x: 890, y: 320, width: 70, height: 140 },
                 ],
             },
+            {
+                name: 'Split Icefields',
+                groundY: 460,
+                spawn: { x: 60, y: 412 },
+                exit: { x: 880, y: 264, width: 36, height: 56 },
+                hypsometerPos: { x: 220, y: 460 },
+                cornices: [
+                    { x: 380, y: 100, width: 48, cycleDelay: 3.2 },
+                    { x: 680, y: 90, width: 52, cycleDelay: 2.8 },
+                ],
+                crevasses: [
+                    { x: 290, width: 110 },
+                    { x: 610, width: 120 },
+                ],
+                platforms: [
+                    { type: 'normal', x: 0, y: 460, width: 290, height: 80, friction: 0.82 },
+                    { type: 'normal', x: 400, y: 460, width: 210, height: 80, friction: 0.82 },
+                    { type: 'normal', x: 730, y: 460, width: 230, height: 80, friction: 0.82 },
+                    { type: 'slippery', x: 140, y: 370, width: 120, height: 16, friction: 0.96 },
+                    { type: 'elevated', x: 440, y: 350, width: 130, height: 16, friction: 0.82 },
+                    { type: 'moving', x: 520, y: 280, width: 90, height: 16, minX: 480, maxX: 660, speed: 85, dir: 1, friction: 0.85 },
+                    { type: 'crumbling', x: 750, y: 340, width: 90, height: 16, friction: 0.8 },
+                    { type: 'elevated', x: 840, y: 320, width: 120, height: 16, friction: 0.82 },
+                    { type: 'bridge', x: 290, y: 460, width: 110, height: 16, active: false, friction: 0.9 },
+                    { type: 'bridge', x: 610, y: 460, width: 120, height: 16, active: false, friction: 0.9 },
+                ],
+                iceFormations: [
+                    { x: 120, y: 460, width: 28, height: 60 },
+                    { x: 470, y: 460, width: 32, height: 50 },
+                    { x: 780, y: 460, width: 36, height: 64 },
+                ],
+                cliffs: [
+                    { x: 0, y: 340, width: 50, height: 120 },
+                    { x: 910, y: 260, width: 50, height: 200 },
+                ],
+            },
         ];
         this.activePlatforms = [];
     }
