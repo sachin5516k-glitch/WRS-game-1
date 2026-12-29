@@ -65,6 +65,7 @@ const LEVELS = Object.freeze({
     id: 1,
     name: "Vernal Glasshouse",
     subtitle: "Level 1 — Solar & Foliate Alignment",
+    dawnDuration: 90,
     ambientTint: "rgba(92, 160, 130, 0.08)",
     rings: [
       {
@@ -105,6 +106,7 @@ const LEVELS = Object.freeze({
     id: 2,
     name: "Nocturne Observatory",
     subtitle: "Level 2 — Lunar & Bryophyte Resonance",
+    dawnDuration: 75,
     ambientTint: "rgba(84, 120, 168, 0.1)",
     rings: [
       {
@@ -182,6 +184,8 @@ function createInitialGameState() {
       status: "balanced"
     },
     energy: CONFIG.ENERGY.max,
+    dawnRemaining: levelConfig.dawnDuration,
+    failReason: null,
     crystal: {
       offsetX: 0,
       vx: 0,
@@ -218,6 +222,8 @@ function resetLevelState(state) {
   state.beam.angularVel = 0;
   state.beam.status = "balanced";
   state.energy = CONFIG.ENERGY.max;
+  state.dawnRemaining = levelConfig.dawnDuration;
+  state.failReason = null;
   state.crystal.offsetX = 0;
   state.crystal.vx = 0;
   state.crystal.fallY = 0;
@@ -486,11 +492,19 @@ class ConservatoryScene {
   }
 
   update(dt, state) {
-    if (state.isPaused) {
+    if (state.isPaused || state.phase !== "running") {
       return;
     }
 
     const level = LEVELS[state.currentLevelId];
+
+    // Delta-time dawn countdown
+    state.dawnRemaining = Math.max(0, state.dawnRemaining - dt);
+    if (state.dawnRemaining <= 0) {
+      state.phase = "failed";
+      state.failReason = "dawn";
+      return;
+    }
     const rotSpeed = 1.65;
     const selected = state.selectedRingIndex;
 
@@ -587,6 +601,7 @@ class ConservatoryScene {
       state.crystal.status = "fallen";
       state.crystal.stability = 0;
       state.phase = "failed";
+      state.failReason = "crystal";
       return;
     }
 
@@ -608,7 +623,7 @@ class ConservatoryScene {
     const level = LEVELS[state.currentLevelId];
     const t = state.elapsedTime;
 
-    this.drawCelestialSky(ctx, w, h, level, t);
+    this.drawCelestialSky(ctx, w, h, level, t, state);
     this.drawGlasshouseArchitecture(ctx, w, h);
     this.drawLabStructures(ctx, w, h, t);
     this.drawExoticPlants(ctx, w, h, t);
@@ -621,15 +636,16 @@ class ConservatoryScene {
     this.drawHeader(ctx, w, level);
     this.drawTriangulationHUD(ctx, state, level);
     this.drawEnergyHUD(ctx, w, state);
+    this.drawDawnHUD(ctx, w, state, level);
     this.drawControlsHUD(ctx, state, level);
     if (state.isPaused) {
       this.drawPauseOverlay(ctx, w, h);
     } else if (state.phase === "failed") {
-      this.drawFailureOverlay(ctx, w, h);
+      this.drawFailureOverlay(ctx, w, h, state);
     }
   }
 
-  drawCelestialSky(ctx, w, h, level, t) {
+  drawCelestialSky(ctx, w, h, level, t, state) {
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, CONFIG.PALETTE.bgTop);
     grad.addColorStop(0.55, CONFIG.PALETTE.bgMid);
@@ -639,6 +655,16 @@ class ConservatoryScene {
 
     ctx.fillStyle = level.ambientTint;
     ctx.fillRect(0, 0, w, h);
+
+    // Subtle dawn horizon glow as countdown approaches zero
+    const dawnProgress = 1 - Math.max(0, Math.min(1, state.dawnRemaining / level.dawnDuration));
+    if (dawnProgress > 0.05) {
+      const dawnGrad = ctx.createLinearGradient(0, h * 0.45, 0, h);
+      dawnGrad.addColorStop(0, "rgba(240, 155, 95, 0)");
+      dawnGrad.addColorStop(1, `rgba(240, 155, 95, ${(dawnProgress * 0.16).toFixed(3)})`);
+      ctx.fillStyle = dawnGrad;
+      ctx.fillRect(0, 0, w, h);
+    }
 
     // Moonlit halo in upper sky
     const moonX = w * 0.78;
@@ -1170,6 +1196,39 @@ class ConservatoryScene {
     ctx.restore();
   }
 
+  drawDawnHUD(ctx, w, state, level) {
+    ctx.save();
+    const boxW = 220;
+    const boxH = 54;
+    const x = w - boxW - 44;
+    const y = 200;
+    const secs = Math.ceil(state.dawnRemaining);
+    const mins = Math.floor(secs / 60);
+    const rem = String(secs % 60).padStart(2, "0");
+    const isCritical = secs <= 12;
+    const isWarning = secs <= 30;
+
+    ctx.fillStyle = "rgba(12, 22, 19, 0.82)";
+    ctx.strokeStyle = isCritical ? "#e06d53" : isWarning ? "#e6b86a" : CONFIG.PALETTE.brassDim;
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(x, y, boxW, boxH);
+    ctx.strokeRect(x, y, boxW, boxH);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = isCritical ? "#f29e74" : isWarning ? "#f0c97a" : CONFIG.PALETTE.parchment;
+    ctx.font = "600 13px Georgia, serif";
+    ctx.fillText(`Dawn Countdown: ${mins}:${rem}`, x + 12, y + 22);
+
+    ctx.fillStyle = CONFIG.PALETTE.mutedText;
+    ctx.font = "11px Georgia, serif";
+    ctx.fillText(
+      isCritical ? "CRITICAL: Dawn imminent!" : isWarning ? "Warning: Sky brightening" : `Limit: ${level.dawnDuration}s`,
+      x + 12,
+      y + 40
+    );
+    ctx.restore();
+  }
+
   drawCrystalBeamPayload(ctx, state) {
     const bx = CONFIG.BEAM.centerX;
     const by = CONFIG.BEAM.y;
@@ -1245,7 +1304,7 @@ class ConservatoryScene {
     ctx.restore();
   }
 
-  drawFailureOverlay(ctx, w, h) {
+  drawFailureOverlay(ctx, w, h, state) {
     ctx.save();
     ctx.fillStyle = "rgba(18, 8, 8, 0.72)";
     ctx.fillRect(0, 0, w, h);
@@ -1253,11 +1312,16 @@ class ConservatoryScene {
     ctx.textAlign = "center";
     ctx.fillStyle = "#f29e74";
     ctx.font = "600 30px Georgia, serif";
-    ctx.fillText("Crystal Payload Lost", w / 2, h / 2 - 12);
+    const title = state.failReason === "dawn" ? "Dawn Has Broken" : "Crystal Payload Lost";
+    const subtitle =
+      state.failReason === "dawn"
+        ? "Star triangulation was not completed before sunrise • Press R to restart"
+        : "The crystal slid beyond the critical boundary • Press R to restart";
+    ctx.fillText(title, w / 2, h / 2 - 12);
 
     ctx.fillStyle = CONFIG.PALETTE.parchment;
     ctx.font = "15px Georgia, serif";
-    ctx.fillText("The crystal slid beyond the critical boundary • Press R to restart", w / 2, h / 2 + 20);
+    ctx.fillText(subtitle, w / 2, h / 2 + 20);
     ctx.restore();
   }
 }
