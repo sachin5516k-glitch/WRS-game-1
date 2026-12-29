@@ -42,6 +42,16 @@ export class Hypsometer {
         this.tubesAligned = Math.abs(this.tubeLeft - this.tubeRight) <= 6;
     }
 
+    startBoiling() {
+        if (!this.tubesAligned) return false;
+        this.boilerActive = true;
+        return true;
+    }
+
+    canMeasure() {
+        return this.tubesAligned && this.isBoiling && this.temperature >= this.requiredTemp;
+    }
+
     update(playerY, canvasHeight, dt = 0.016) {
         const normalizedHeight = Math.max(0, (canvasHeight - playerY) / canvasHeight);
         this.altitude = Math.round(normalizedHeight * 5000);

@@ -50,6 +50,9 @@ export class Game {
             if (e.code === 'KeyE' && this.state === 'playing') {
                 this.hypsometer.adjustTubes(-5, 5);
             }
+            if (e.code === 'KeyB' && this.state === 'playing') {
+                this.hypsometer.startBoiling();
+            }
         });
 
         window.addEventListener('keyup', (e) => {
