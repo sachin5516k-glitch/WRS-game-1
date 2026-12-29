@@ -153,6 +153,12 @@ function createInitialGameState() {
     ringDesiredAngles: levelConfig.rings.map((ring) => ring.initialAngle),
     ringAligned: levelConfig.rings.map(() => false),
     allRingsAligned: false,
+    triangulation: {
+      convergence: 0,
+      valid: false,
+      bearingsDeg: levelConfig.rings.map(() => 0),
+      targetBearingsDeg: levelConfig.rings.map((r) => Math.round((normalizeAngle(r.targetAngle) * 180) / Math.PI))
+    },
     isDraggingRing: false,
     dragLastPointerAngle: 0,
     pointer: {
@@ -174,6 +180,35 @@ function resetLevelState(state) {
   state.ringDesiredAngles = levelConfig.rings.map((ring) => ring.initialAngle);
   state.ringAligned = levelConfig.rings.map(() => false);
   state.allRingsAligned = false;
+  state.triangulation.convergence = 0;
+  state.triangulation.valid = false;
+}
+
+function computeTriangulation(state, level) {
+  let totalScore = 0;
+  let allValid = true;
+
+  level.rings.forEach((ring, idx) => {
+    const current = normalizeAngle(state.ringAngles[idx]);
+    const target = normalizeAngle(ring.targetAngle);
+    const error = Math.abs(shortestAngleDiff(current, target));
+    const aligned = error <= ring.tolerance;
+
+    state.ringAligned[idx] = aligned;
+    if (!aligned) {
+      allValid = false;
+    }
+
+    const ringScore = Math.max(0, 1 - error / Math.PI);
+    totalScore += ringScore;
+
+    state.triangulation.bearingsDeg[idx] = Math.round((current * 180) / Math.PI);
+    state.triangulation.targetBearingsDeg[idx] = Math.round((target * 180) / Math.PI);
+  });
+
+  state.allRingsAligned = allValid;
+  state.triangulation.convergence = Math.round((totalScore / level.rings.length) * 100);
+  state.triangulation.valid = allValid;
 }
 
 const HUD_CONTROLS = Object.freeze([
@@ -417,21 +452,13 @@ class ConservatoryScene {
     }
 
     const smoothing = Math.min(1, dt * 12);
-    let allAligned = true;
 
-    level.rings.forEach((ring, index) => {
+    level.rings.forEach((_, index) => {
       const diff = shortestAngleDiff(state.ringAngles[index], state.ringDesiredAngles[index]);
       state.ringAngles[index] = normalizeAngle(state.ringAngles[index] + diff * smoothing);
-
-      const targetDiff = Math.abs(shortestAngleDiff(state.ringAngles[index], ring.targetAngle));
-      const isAligned = targetDiff <= ring.tolerance;
-      state.ringAligned[index] = isAligned;
-      if (!isAligned) {
-        allAligned = false;
-      }
     });
 
-    state.allRingsAligned = allAligned;
+    computeTriangulation(state, level);
 
     for (const mote of this.motes) {
       mote.y -= mote.speedY * dt;
@@ -454,9 +481,11 @@ class ConservatoryScene {
     this.drawExoticPlants(ctx, w, h, t);
     this.drawMechanicalPlatform(ctx, w, h);
     this.drawCrystalBeamAndIndicators(ctx, w, h, level, t);
+    this.drawTriangulationOverlay(ctx, state, level);
     this.drawMotes(ctx);
     this.drawAstrolabe(ctx, state, level);
     this.drawHeader(ctx, w, level);
+    this.drawTriangulationHUD(ctx, state, level);
     this.drawControlsHUD(ctx, state, level);
     if (state.isPaused) {
       this.drawPauseOverlay(ctx, w, h);
@@ -894,6 +923,84 @@ class ConservatoryScene {
     ctx.fillStyle = CONFIG.PALETTE.mutedText;
     ctx.font = "15px Georgia, serif";
     ctx.fillText("Press P or Esc to resume • Press R to restart", w / 2, h / 2 + 20);
+    ctx.restore();
+  }
+
+  drawTriangulationOverlay(ctx, state, level) {
+    const cx = CONFIG.ASTROLABE.centerX;
+    const cy = CONFIG.ASTROLABE.centerY;
+
+    ctx.save();
+    level.rings.forEach((ring, idx) => {
+      const angle = state.ringAngles[idx];
+      const aligned = state.ringAligned[idx];
+      const rayLen = ring.radius + 95;
+      const rx = cx + Math.cos(angle) * rayLen;
+      const ry = cy + Math.sin(angle) * rayLen;
+
+      ctx.strokeStyle = aligned
+        ? "rgba(126, 232, 250, 0.55)"
+        : "rgba(201, 168, 106, 0.25)";
+      ctx.lineWidth = aligned ? 2 : 1.2;
+      ctx.setLineDash(aligned ? [] : [5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(rx, ry);
+      ctx.stroke();
+
+      // Reference star node at target bearing
+      const tx = cx + Math.cos(ring.targetAngle) * (ring.radius + 95);
+      const ty = cy + Math.sin(ring.targetAngle) * (ring.radius + 95);
+      ctx.setLineDash([]);
+      ctx.fillStyle = aligned ? CONFIG.PALETTE.crystal : CONFIG.PALETTE.parchment;
+      ctx.beginPath();
+      ctx.arc(tx, ty, aligned ? 4.5 : 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
+  drawTriangulationHUD(ctx, state, level) {
+    ctx.save();
+    const x = 44;
+    const y = 122;
+    const w = 236;
+    const h = 132;
+
+    ctx.fillStyle = "rgba(12, 22, 19, 0.82)";
+    ctx.strokeStyle = state.triangulation.valid
+      ? CONFIG.PALETTE.crystal
+      : CONFIG.PALETTE.brassDim;
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeRect(x, y, w, h);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = CONFIG.PALETTE.parchment;
+    ctx.font = "600 13px Georgia, serif";
+    ctx.fillText("Star-Bearing Triangulation", x + 12, y + 22);
+
+    level.rings.forEach((ring, idx) => {
+      const cur = state.triangulation.bearingsDeg[idx];
+      const tgt = state.triangulation.targetBearingsDeg[idx];
+      const aligned = state.ringAligned[idx];
+      ctx.fillStyle = aligned ? CONFIG.PALETTE.crystal : CONFIG.PALETTE.mutedText;
+      ctx.font = "12px Georgia, serif";
+      ctx.fillText(
+        `${idx + 1}. ${ring.id.toUpperCase()}: ${cur}° / ${tgt}°`,
+        x + 12,
+        y + 46 + idx * 20
+      );
+    });
+
+    ctx.fillStyle = state.triangulation.valid
+      ? CONFIG.PALETTE.crystal
+      : CONFIG.PALETTE.brass;
+    ctx.font = "600 12px Georgia, serif";
+    const statusText = state.triangulation.valid
+      ? `VALID LOCK (${state.triangulation.convergence}%)`
+      : `CONVERGENCE: ${state.triangulation.convergence}%`;
+    ctx.fillText(statusText, x + 12, y + 114);
     ctx.restore();
   }
 }
