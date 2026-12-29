@@ -130,7 +130,8 @@ export class Game {
 
         if (this.state !== 'playing') return;
 
-        const platforms = this.levels.getPlatforms ? this.levels.getPlatforms() : [{ x: 0, y: 460, width: 960, height: 80 }];
+        this.levels.update(dt);
+        const platforms = this.levels.getPlatforms();
         this.player.update(dt, this.physics, this.input, platforms);
         this.hazards.update(dt);
         this.hypsometer.update(this.player.y, this.height);
