@@ -44,8 +44,12 @@ export class Game {
             if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
                 this.input.jump = true;
             }
-            if (e.code === 'KeyR' && this.state === 'playing') {
+            if (e.code === 'KeyR' && (this.state === 'playing' || this.state === 'gameover')) {
+                this.ui.hideStateOverlay();
                 this.restartLevel();
+            }
+            if (e.code === 'Escape' && (this.state === 'playing' || this.state === 'paused')) {
+                this.togglePause();
             }
             if (e.code === 'KeyQ' && this.state === 'playing') {
                 this.hypsometer.adjustTubes(5, -5);
@@ -99,6 +103,27 @@ export class Game {
         });
         this.ui.updateLevelLocks(this.unlockedLevels);
         this.ui.showMenu();
+        document.getElementById('btn-pause')?.addEventListener('click', () => this.togglePause());
+    }
+
+    togglePause() {
+        if (this.state === 'playing') {
+            this.state = 'paused';
+            this.ui.showStateOverlay('PAUSED', 'Expedition paused.', 'RESUME', () => {
+                this.state = 'playing';
+            });
+        } else if (this.state === 'paused') {
+            this.state = 'playing';
+            this.ui.hideStateOverlay();
+        }
+    }
+
+    triggerGameOver(reason = 'You fell into the glacier!') {
+        this.state = 'gameover';
+        this.audio.playGameOver();
+        this.ui.showStateOverlay('GAME OVER', reason, 'RETRY (R)', () => {
+            this.restartLevel();
+        });
     }
 
     startGame(levelIndex = 0) {
@@ -136,6 +161,27 @@ export class Game {
         this.state = 'menu';
         this.ui.updateLevelLocks(this.unlockedLevels);
         this.ui.showMenu();
+        document.getElementById('btn-pause')?.addEventListener('click', () => this.togglePause());
+    }
+
+    togglePause() {
+        if (this.state === 'playing') {
+            this.state = 'paused';
+            this.ui.showStateOverlay('PAUSED', 'Expedition paused.', 'RESUME', () => {
+                this.state = 'playing';
+            });
+        } else if (this.state === 'paused') {
+            this.state = 'playing';
+            this.ui.hideStateOverlay();
+        }
+    }
+
+    triggerGameOver(reason = 'You fell into the glacier!') {
+        this.state = 'gameover';
+        this.audio.playGameOver();
+        this.ui.showStateOverlay('GAME OVER', reason, 'RETRY (R)', () => {
+            this.restartLevel();
+        });
     }
 
     start() {

@@ -8,6 +8,10 @@ export class UI {
         this.shadowWarnEl = document.getElementById('hud-shadow-warn');
         this.hudEl = document.getElementById('hud');
         this.mainMenuEl = document.getElementById('main-menu');
+        this.stateOverlayEl = document.getElementById('state-overlay');
+        this.stateTitleEl = document.getElementById('state-title');
+        this.stateSubtitleEl = document.getElementById('state-subtitle');
+        this.statePrimaryBtn = document.getElementById('btn-state-primary');
 
         this.panels = {
             home: document.getElementById('menu-home'),
@@ -37,6 +41,27 @@ export class UI {
         document.getElementById('toggle-snow')?.addEventListener('change', (e) => onToggleSnow(e.target.checked));
         document.getElementById('toggle-fog')?.addEventListener('change', (e) => onToggleFog(e.target.checked));
         document.getElementById('btn-menu-return')?.addEventListener('click', () => onReturnToMenu());
+        document.getElementById('btn-state-menu')?.addEventListener('click', () => {
+            this.hideStateOverlay();
+            onReturnToMenu();
+        });
+    }
+
+    showStateOverlay(title, subtitle, primaryLabel, onPrimary) {
+        if (this.stateTitleEl) this.stateTitleEl.textContent = title;
+        if (this.stateSubtitleEl) this.stateSubtitleEl.textContent = subtitle;
+        if (this.statePrimaryBtn) {
+            this.statePrimaryBtn.textContent = primaryLabel;
+            this.statePrimaryBtn.onclick = () => {
+                this.hideStateOverlay();
+                onPrimary();
+            };
+        }
+        this.stateOverlayEl?.classList.remove('hidden');
+    }
+
+    hideStateOverlay() {
+        this.stateOverlayEl?.classList.add('hidden');
     }
 
     updateLevelLocks(unlockedCount) {
