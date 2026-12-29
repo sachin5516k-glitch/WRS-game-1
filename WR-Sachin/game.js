@@ -44,6 +44,12 @@ export class Game {
             if (e.code === 'KeyR' && this.state === 'playing') {
                 this.restartLevel();
             }
+            if (e.code === 'KeyQ' && this.state === 'playing') {
+                this.hypsometer.adjustTubes(5, -5);
+            }
+            if (e.code === 'KeyE' && this.state === 'playing') {
+                this.hypsometer.adjustTubes(-5, 5);
+            }
         });
 
         window.addEventListener('keyup', (e) => {
@@ -134,7 +140,7 @@ export class Game {
         const platforms = this.levels.getPlatforms();
         this.player.update(dt, this.physics, this.input, platforms);
         this.hazards.update(dt);
-        this.hypsometer.update(this.player.y, this.height);
+        this.hypsometer.update(this.player.y, this.height, dt);
         this.ui.updateHypsometer(this.hypsometer.getReadings());
     }
 
@@ -161,6 +167,7 @@ export class Game {
             this.renderAtmosphericFog();
         }
         if (this.state === 'playing') {
+            this.hypsometer.renderAssembly(this.ctx, 350, 460);
             this.hazards.render(this.ctx);
             this.player.render(this.ctx);
         }
