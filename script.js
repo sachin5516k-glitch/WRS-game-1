@@ -141,11 +141,14 @@ function createInitialGameState() {
   const levelConfig = LEVELS[1];
   return {
     phase: "running",
+    isPaused: false,
     currentLevelId: 1,
     elapsedTime: 0,
     deltaTime: 0,
     assetsLoaded: false,
     selectedRingIndex: 0,
+    hoveredRingIndex: -1,
+    hoveredControlId: null,
     ringAngles: levelConfig.rings.map((ring) => ring.initialAngle),
     ringDesiredAngles: levelConfig.rings.map((ring) => ring.initialAngle),
     ringAligned: levelConfig.rings.map(() => false),
@@ -161,6 +164,24 @@ function createInitialGameState() {
     keys: Object.create(null)
   };
 }
+
+function resetLevelState(state) {
+  const levelConfig = LEVELS[state.currentLevelId];
+  state.isPaused = false;
+  state.selectedRingIndex = 0;
+  state.isDraggingRing = false;
+  state.ringAngles = levelConfig.rings.map((ring) => ring.initialAngle);
+  state.ringDesiredAngles = levelConfig.rings.map((ring) => ring.initialAngle);
+  state.ringAligned = levelConfig.rings.map(() => false);
+  state.allRingsAligned = false;
+}
+
+const HUD_CONTROLS = Object.freeze([
+  { id: "rot-ccw", label: "↺ -15°", x: 430, y: 656, w: 84, h: 32 },
+  { id: "rot-cw", label: "↻ +15°", x: 524, y: 656, w: 84, h: 32 },
+  { id: "pause", label: "Pause (P)", x: 672, y: 656, w: 96, h: 32 },
+  { id: "restart", label: "Restart (R)", x: 778, y: 656, w: 108, h: 32 }
+]);
 
 class AssetLoader {
   constructor() {
@@ -219,6 +240,43 @@ class InputManager {
     };
   }
 
+  getHoveredRingIndex(x, y) {
+    const dist = Math.hypot(x - CONFIG.ASTROLABE.centerX, y - CONFIG.ASTROLABE.centerY);
+    const rings = LEVELS[this.state.currentLevelId].rings;
+    let closestIndex = -1;
+    let closestDiff = 30;
+    rings.forEach((ring, idx) => {
+      const diff = Math.abs(dist - ring.radius);
+      if (diff < closestDiff) {
+        closestDiff = diff;
+        closestIndex = idx;
+      }
+    });
+    return closestIndex;
+  }
+
+  getHoveredControl(x, y) {
+    for (const ctrl of HUD_CONTROLS) {
+      if (x >= ctrl.x && x <= ctrl.x + ctrl.w && y >= ctrl.y && y <= ctrl.y + ctrl.h) {
+        return ctrl.id;
+      }
+    }
+    return null;
+  }
+
+  triggerControl(controlId) {
+    const step = (15 * Math.PI) / 180;
+    if (controlId === "rot-ccw" && !this.state.isPaused) {
+      this.state.ringDesiredAngles[this.state.selectedRingIndex] -= step;
+    } else if (controlId === "rot-cw" && !this.state.isPaused) {
+      this.state.ringDesiredAngles[this.state.selectedRingIndex] += step;
+    } else if (controlId === "pause") {
+      this.state.isPaused = !this.state.isPaused;
+    } else if (controlId === "restart") {
+      resetLevelState(this.state);
+    }
+  }
+
   bindEvents() {
     this.canvas.addEventListener("pointermove", (e) => {
       const pos = this.toLogicalCoords(e.clientX, e.clientY);
@@ -226,7 +284,12 @@ class InputManager {
       this.state.pointer.y = pos.y;
       this.state.pointer.inside = true;
 
-      if (this.state.isDraggingRing) {
+      this.state.hoveredControlId = this.getHoveredControl(pos.x, pos.y);
+      this.state.hoveredRingIndex = this.state.hoveredControlId
+        ? -1
+        : this.getHoveredRingIndex(pos.x, pos.y);
+
+      if (this.state.isDraggingRing && !this.state.isPaused) {
         const cx = CONFIG.ASTROLABE.centerX;
         const cy = CONFIG.ASTROLABE.centerY;
         const currentAngle = Math.atan2(pos.y - cy, pos.x - cx);
@@ -242,27 +305,24 @@ class InputManager {
       this.state.pointer.y = pos.y;
       this.state.pointer.isDown = true;
 
-      const cx = CONFIG.ASTROLABE.centerX;
-      const cy = CONFIG.ASTROLABE.centerY;
-      const dx = pos.x - cx;
-      const dy = pos.y - cy;
-      const dist = Math.hypot(dx, dy);
-      const rings = LEVELS[this.state.currentLevelId].rings;
+      const controlId = this.getHoveredControl(pos.x, pos.y);
+      if (controlId) {
+        this.triggerControl(controlId);
+        return;
+      }
 
-      let closestIndex = -1;
-      let closestDiff = 34;
-      rings.forEach((ring, idx) => {
-        const diff = Math.abs(dist - ring.radius);
-        if (diff < closestDiff) {
-          closestDiff = diff;
-          closestIndex = idx;
-        }
-      });
+      if (this.state.isPaused) {
+        return;
+      }
 
-      if (closestIndex !== -1) {
-        this.state.selectedRingIndex = closestIndex;
+      const ringIndex = this.getHoveredRingIndex(pos.x, pos.y);
+      if (ringIndex !== -1) {
+        this.state.selectedRingIndex = ringIndex;
         this.state.isDraggingRing = true;
-        this.state.dragLastPointerAngle = Math.atan2(dy, dx);
+        this.state.dragLastPointerAngle = Math.atan2(
+          pos.y - CONFIG.ASTROLABE.centerY,
+          pos.x - CONFIG.ASTROLABE.centerX
+        );
       }
     });
 
@@ -273,11 +333,26 @@ class InputManager {
 
     this.canvas.addEventListener("pointerleave", () => {
       this.state.pointer.inside = false;
+      this.state.hoveredRingIndex = -1;
+      this.state.hoveredControlId = null;
     });
 
     window.addEventListener("keydown", (e) => {
       this.state.keys[e.code] = true;
       const ringCount = LEVELS[this.state.currentLevelId].rings.length;
+
+      if (e.code === "KeyP" || e.code === "Escape") {
+        this.state.isPaused = !this.state.isPaused;
+        return;
+      }
+      if (e.code === "KeyR") {
+        resetLevelState(this.state);
+        return;
+      }
+
+      if (this.state.isPaused) {
+        return;
+      }
 
       if (e.code === "Digit1") this.state.selectedRingIndex = 0;
       if (e.code === "Digit2" && ringCount > 1) this.state.selectedRingIndex = 1;
@@ -287,6 +362,16 @@ class InputManager {
       }
       if (e.code === "ArrowDown" || e.code === "KeyS") {
         this.state.selectedRingIndex = (this.state.selectedRingIndex + 1) % ringCount;
+      }
+      if (e.code === "Space" || e.code === "Enter") {
+        const ring = LEVELS[this.state.currentLevelId].rings[this.state.selectedRingIndex];
+        const diff = shortestAngleDiff(
+          this.state.ringDesiredAngles[this.state.selectedRingIndex],
+          ring.targetAngle
+        );
+        if (Math.abs(diff) <= ring.tolerance * 1.8) {
+          this.state.ringDesiredAngles[this.state.selectedRingIndex] = ring.targetAngle;
+        }
       }
     });
 
@@ -316,6 +401,10 @@ class ConservatoryScene {
   }
 
   update(dt, state) {
+    if (state.isPaused) {
+      return;
+    }
+
     const level = LEVELS[state.currentLevelId];
     const rotSpeed = 1.65;
     const selected = state.selectedRingIndex;
@@ -368,6 +457,10 @@ class ConservatoryScene {
     this.drawMotes(ctx);
     this.drawAstrolabe(ctx, state, level);
     this.drawHeader(ctx, w, level);
+    this.drawControlsHUD(ctx, state, level);
+    if (state.isPaused) {
+      this.drawPauseOverlay(ctx, w, h);
+    }
   }
 
   drawCelestialSky(ctx, w, h, level, t) {
@@ -749,6 +842,58 @@ class ConservatoryScene {
     ctx.fillStyle = CONFIG.PALETTE.mutedText;
     ctx.font = "14px Georgia, serif";
     ctx.fillText(`${level.name} — ${level.subtitle}`, w / 2, 84);
+    ctx.restore();
+  }
+
+  drawControlsHUD(ctx, state, level) {
+    const selectedRing = level.rings[state.selectedRingIndex];
+    ctx.save();
+
+    // Selected ring status pill above controls
+    ctx.textAlign = "center";
+    ctx.fillStyle = state.ringAligned[state.selectedRingIndex]
+      ? CONFIG.PALETTE.crystal
+      : CONFIG.PALETTE.parchment;
+    ctx.font = "13px Georgia, serif";
+    ctx.fillText(
+      `Selected: ${selectedRing.role} (${selectedRing.specimen})  |  Keys: 1-3 / W-S select, A-D rotate`,
+      CONFIG.LOGICAL_WIDTH / 2,
+      642
+    );
+
+    // Interactive adjustment buttons
+    for (const ctrl of HUD_CONTROLS) {
+      const hovered = state.hoveredControlId === ctrl.id;
+      ctx.fillStyle = hovered ? "rgba(201, 168, 106, 0.25)" : "rgba(18, 32, 28, 0.85)";
+      ctx.strokeStyle = hovered ? CONFIG.PALETTE.parchment : CONFIG.PALETTE.brassDim;
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(ctrl.x, ctrl.y, ctrl.w, ctrl.h);
+      ctx.strokeRect(ctrl.x, ctrl.y, ctrl.w, ctrl.h);
+
+      ctx.fillStyle = CONFIG.PALETTE.parchment;
+      ctx.font = "13px Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const label = ctrl.id === "pause" && state.isPaused ? "Resume (P)" : ctrl.label;
+      ctx.fillText(label, ctrl.x + ctrl.w / 2, ctrl.y + ctrl.h / 2);
+    }
+
+    ctx.restore();
+  }
+
+  drawPauseOverlay(ctx, w, h) {
+    ctx.save();
+    ctx.fillStyle = "rgba(6, 12, 18, 0.62)";
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = CONFIG.PALETTE.parchment;
+    ctx.font = "600 30px Georgia, serif";
+    ctx.fillText("Conservatory Paused", w / 2, h / 2 - 12);
+
+    ctx.fillStyle = CONFIG.PALETTE.mutedText;
+    ctx.font = "15px Georgia, serif";
+    ctx.fillText("Press P or Esc to resume • Press R to restart", w / 2, h / 2 + 20);
     ctx.restore();
   }
 }
