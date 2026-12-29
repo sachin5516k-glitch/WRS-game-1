@@ -1,0 +1,76 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: #0b192c;
+    color: #e2f1ff;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+}
+
+#game-container {
+    position: relative;
+    width: 960px;
+    max-width: 100vw;
+    aspect-ratio: 16 / 9;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+    border: 2px solid #2b4c7e;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #102542;
+}
+
+#gameCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+#hud {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    display: flex;
+    gap: 16px;
+    background: rgba(11, 25, 44, 0.75);
+    padding: 8px 14px;
+    border-radius: 6px;
+    border: 1px solid rgba(136, 204, 255, 0.3);
+    font-size: 14px;
+    font-weight: 600;
+    pointer-events: none;
+}
+
+#overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(11, 25, 44, 0.8);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    gap: 12px;
+}
+
+#overlay.hidden {
+    display: none;
+}
+
+#overlay h1 {
+    font-size: 2.2rem;
+    letter-spacing: 0.05em;
+    color: #88ccff;
+}
+
+#overlay p {
+    font-size: 1rem;
+    color: #cde6ff;
+}

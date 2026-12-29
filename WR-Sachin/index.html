@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Glacier Hypsometer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="gameCanvas" width="960" height="540"></canvas>
+        <div id="hud">
+            <div class="hud-item">Altitude: <span id="hud-altitude">0</span> m</div>
+            <div class="hud-item">Pressure: <span id="hud-pressure">101.3</span> kPa</div>
+            <div class="hud-item">Boiling Pt: <span id="hud-boiling">100.0</span> °C</div>
+        </div>
+        <div id="overlay" class="hidden">
+            <h1 id="overlay-title">Glacier Hypsometer</h1>
+            <p id="overlay-subtitle">Press Space or Click to Start</p>
+        </div>
+    </div>
+    <script type="module" src="script.js"></script>
+</body>
+</html>
