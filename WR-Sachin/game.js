@@ -110,6 +110,8 @@ export class Game {
 
     resetPlayer() {
         this.player = new Player(100, 460 - 48);
+        this.hazards.reset();
+        this.hypsometer.reset();
     }
 
     returnToMenu() {
@@ -147,7 +149,12 @@ export class Game {
         this.levels.update(dt);
         const platforms = this.levels.getPlatforms();
         this.player.update(dt, this.physics, this.input, platforms);
-        this.hazards.update(dt);
+        this.hazards.update(dt, this.elapsed, this.player);
+        const hit = this.hazards.checkCollisions(this.player, this.physics);
+        if (hit) {
+            this.restartLevel();
+            return;
+        }
         this.hypsometer.update(this.player.y, this.height, dt);
         this.ui.updateHypsometer(this.hypsometer.getReadings());
     }
