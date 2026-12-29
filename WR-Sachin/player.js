@@ -2,35 +2,44 @@ export class Player {
     constructor(x, y) {
         this.x = x;
         this.y = y;
+        this.prevY = y;
         this.width = 32;
         this.height = 48;
         this.vx = 0;
         this.vy = 0;
 
-        this.speed = 210;
-        this.jumpForce = -430;
+        this.maxSpeed = 220;
+        this.groundAccel = 1400;
+        this.airAccel = 900;
+        this.groundFriction = 0.82;
+        this.jumpForce = -440;
         this.onGround = false;
-        this.facing = 1; // 1 = right, -1 = left
+        this.facing = 1;
+        this.lastDt = 0;
 
         this.state = 'idle'; // idle | walking | jumping | falling | landing
         this.animTimer = 0;
         this.landTimer = 0;
     }
 
-    update(dt, physics, input = {}) {
+    update(dt, physics, input = {}, platforms = []) {
+        this.lastDt = dt;
+        this.prevY = this.y;
+
         const moveLeft = input.left || false;
         const moveRight = input.right || false;
         const jumpPressed = input.jump || false;
 
+        let targetDir = 0;
         if (moveLeft && !moveRight) {
-            this.vx = -this.speed;
+            targetDir = -1;
             this.facing = -1;
         } else if (moveRight && !moveLeft) {
-            this.vx = this.speed;
+            targetDir = 1;
             this.facing = 1;
-        } else {
-            this.vx = 0;
         }
+
+        physics.applyHorizontalPhysics(this, targetDir, dt, this.groundFriction);
 
         if (jumpPressed && this.onGround) {
             this.vy = this.jumpForce;
@@ -38,25 +47,13 @@ export class Player {
             this.landTimer = 0;
         }
 
-        const wasOnGround = this.onGround;
         physics.applyGravity(this, dt);
 
         this.x += this.vx * dt;
         this.y += this.vy * dt;
         this.x = Math.max(0, Math.min(960 - this.width, this.x));
 
-        const floorY = 460;
-        if (this.y + this.height >= floorY) {
-            this.y = floorY - this.height;
-            this.vy = 0;
-            this.onGround = true;
-            if (!wasOnGround) {
-                this.landTimer = 0.14;
-            }
-        } else {
-            this.onGround = false;
-        }
-
+        physics.resolvePlatformCollisions(this, platforms);
         this.updateState(dt);
     }
 

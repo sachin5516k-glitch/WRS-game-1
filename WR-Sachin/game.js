@@ -41,6 +41,9 @@ export class Game {
             if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
                 this.input.jump = true;
             }
+            if (e.code === 'KeyR' && this.state === 'playing') {
+                this.restartLevel();
+            }
         });
 
         window.addEventListener('keyup', (e) => {
@@ -81,8 +84,18 @@ export class Game {
 
     startGame(levelIndex = 0) {
         this.levels.loadLevel(levelIndex);
+        this.resetPlayer();
         this.state = 'playing';
         this.ui.hideMenu();
+    }
+
+    restartLevel() {
+        this.levels.loadLevel(this.levels.currentLevel);
+        this.resetPlayer();
+    }
+
+    resetPlayer() {
+        this.player = new Player(100, 460 - 48);
     }
 
     returnToMenu() {
@@ -117,7 +130,8 @@ export class Game {
 
         if (this.state !== 'playing') return;
 
-        this.player.update(dt, this.physics, this.input);
+        const platforms = this.levels.getPlatforms ? this.levels.getPlatforms() : [{ x: 0, y: 460, width: 960, height: 80 }];
+        this.player.update(dt, this.physics, this.input, platforms);
         this.hazards.update(dt);
         this.hypsometer.update(this.player.y, this.height);
         this.ui.updateHypsometer(this.hypsometer.getReadings());
