@@ -50,9 +50,33 @@ const LEVELS = Object.freeze({
     subtitle: "Level 1 — Solar & Foliate Alignment",
     ambientTint: "rgba(92, 160, 130, 0.08)",
     rings: [
-      { id: "outer", radius: 195, speed: 0.12, initialAngle: 0.2 },
-      { id: "mid", radius: 140, speed: -0.18, initialAngle: 1.4 },
-      { id: "inner", radius: 82, speed: 0.25, initialAngle: 2.6 }
+      {
+        id: "outer",
+        role: "Celestial Azimuth",
+        specimen: "Dryopteris Fern",
+        radius: 195,
+        initialAngle: 0.9,
+        targetAngle: 0.5,
+        tolerance: 0.14
+      },
+      {
+        id: "mid",
+        role: "Botanical Meridian",
+        specimen: "Sphagnum Moss",
+        radius: 140,
+        initialAngle: 1.8,
+        targetAngle: 2.6,
+        tolerance: 0.14
+      },
+      {
+        id: "inner",
+        role: "Resonance Core",
+        specimen: "Orchis Blossom",
+        radius: 82,
+        initialAngle: 3.9,
+        targetAngle: 4.7,
+        tolerance: 0.16
+      }
     ],
     specimenSlots: [
       { id: "fern", label: "Dryopteris G1039-A", angle: 0.5 },
@@ -66,9 +90,33 @@ const LEVELS = Object.freeze({
     subtitle: "Level 2 — Lunar & Bryophyte Resonance",
     ambientTint: "rgba(84, 120, 168, 0.1)",
     rings: [
-      { id: "outer", radius: 195, speed: -0.16, initialAngle: 0.9 },
-      { id: "mid", radius: 140, speed: 0.24, initialAngle: 2.1 },
-      { id: "inner", radius: 82, speed: -0.32, initialAngle: 3.8 }
+      {
+        id: "outer",
+        role: "Celestial Azimuth",
+        specimen: "Atropa Belladonna",
+        radius: 195,
+        initialAngle: 0.8,
+        targetAngle: 0.0,
+        tolerance: 0.12
+      },
+      {
+        id: "mid",
+        role: "Botanical Meridian",
+        specimen: "Botrychium Moonwort",
+        radius: 140,
+        initialAngle: 2.3,
+        targetAngle: 1.57,
+        tolerance: 0.12
+      },
+      {
+        id: "inner",
+        role: "Resonance Core",
+        specimen: "Nelumbo Lotus",
+        radius: 82,
+        initialAngle: 3.8,
+        targetAngle: 4.71,
+        tolerance: 0.14
+      }
     ],
     specimenSlots: [
       { id: "nightshade", label: "Atropa G1039-D", angle: 0.0 },
@@ -79,15 +127,31 @@ const LEVELS = Object.freeze({
   })
 });
 
+function normalizeAngle(angle) {
+  const twoPi = Math.PI * 2;
+  return ((angle % twoPi) + twoPi) % twoPi;
+}
+
+function shortestAngleDiff(a, b) {
+  const diff = normalizeAngle(b - a);
+  return diff > Math.PI ? diff - Math.PI * 2 : diff;
+}
+
 function createInitialGameState() {
   const levelConfig = LEVELS[1];
   return {
-    phase: "ready",
+    phase: "running",
     currentLevelId: 1,
     elapsedTime: 0,
     deltaTime: 0,
     assetsLoaded: false,
+    selectedRingIndex: 0,
     ringAngles: levelConfig.rings.map((ring) => ring.initialAngle),
+    ringDesiredAngles: levelConfig.rings.map((ring) => ring.initialAngle),
+    ringAligned: levelConfig.rings.map(() => false),
+    allRingsAligned: false,
+    isDraggingRing: false,
+    dragLastPointerAngle: 0,
     pointer: {
       x: CONFIG.LOGICAL_WIDTH / 2,
       y: CONFIG.LOGICAL_HEIGHT / 2,
@@ -161,6 +225,15 @@ class InputManager {
       this.state.pointer.x = pos.x;
       this.state.pointer.y = pos.y;
       this.state.pointer.inside = true;
+
+      if (this.state.isDraggingRing) {
+        const cx = CONFIG.ASTROLABE.centerX;
+        const cy = CONFIG.ASTROLABE.centerY;
+        const currentAngle = Math.atan2(pos.y - cy, pos.x - cx);
+        const delta = shortestAngleDiff(this.state.dragLastPointerAngle, currentAngle);
+        this.state.ringDesiredAngles[this.state.selectedRingIndex] += delta;
+        this.state.dragLastPointerAngle = currentAngle;
+      }
     });
 
     this.canvas.addEventListener("pointerdown", (e) => {
@@ -168,10 +241,34 @@ class InputManager {
       this.state.pointer.x = pos.x;
       this.state.pointer.y = pos.y;
       this.state.pointer.isDown = true;
+
+      const cx = CONFIG.ASTROLABE.centerX;
+      const cy = CONFIG.ASTROLABE.centerY;
+      const dx = pos.x - cx;
+      const dy = pos.y - cy;
+      const dist = Math.hypot(dx, dy);
+      const rings = LEVELS[this.state.currentLevelId].rings;
+
+      let closestIndex = -1;
+      let closestDiff = 34;
+      rings.forEach((ring, idx) => {
+        const diff = Math.abs(dist - ring.radius);
+        if (diff < closestDiff) {
+          closestDiff = diff;
+          closestIndex = idx;
+        }
+      });
+
+      if (closestIndex !== -1) {
+        this.state.selectedRingIndex = closestIndex;
+        this.state.isDraggingRing = true;
+        this.state.dragLastPointerAngle = Math.atan2(dy, dx);
+      }
     });
 
     window.addEventListener("pointerup", () => {
       this.state.pointer.isDown = false;
+      this.state.isDraggingRing = false;
     });
 
     this.canvas.addEventListener("pointerleave", () => {
@@ -180,6 +277,17 @@ class InputManager {
 
     window.addEventListener("keydown", (e) => {
       this.state.keys[e.code] = true;
+      const ringCount = LEVELS[this.state.currentLevelId].rings.length;
+
+      if (e.code === "Digit1") this.state.selectedRingIndex = 0;
+      if (e.code === "Digit2" && ringCount > 1) this.state.selectedRingIndex = 1;
+      if (e.code === "Digit3" && ringCount > 2) this.state.selectedRingIndex = 2;
+      if (e.code === "ArrowUp" || e.code === "KeyW") {
+        this.state.selectedRingIndex = (this.state.selectedRingIndex - 1 + ringCount) % ringCount;
+      }
+      if (e.code === "ArrowDown" || e.code === "KeyS") {
+        this.state.selectedRingIndex = (this.state.selectedRingIndex + 1) % ringCount;
+      }
     });
 
     window.addEventListener("keyup", (e) => {
@@ -209,9 +317,32 @@ class ConservatoryScene {
 
   update(dt, state) {
     const level = LEVELS[state.currentLevelId];
+    const rotSpeed = 1.65;
+    const selected = state.selectedRingIndex;
+
+    if (state.keys.ArrowLeft || state.keys.KeyA || state.keys.KeyQ) {
+      state.ringDesiredAngles[selected] -= rotSpeed * dt;
+    }
+    if (state.keys.ArrowRight || state.keys.KeyD || state.keys.KeyE) {
+      state.ringDesiredAngles[selected] += rotSpeed * dt;
+    }
+
+    const smoothing = Math.min(1, dt * 12);
+    let allAligned = true;
+
     level.rings.forEach((ring, index) => {
-      state.ringAngles[index] += ring.speed * dt;
+      const diff = shortestAngleDiff(state.ringAngles[index], state.ringDesiredAngles[index]);
+      state.ringAngles[index] = normalizeAngle(state.ringAngles[index] + diff * smoothing);
+
+      const targetDiff = Math.abs(shortestAngleDiff(state.ringAngles[index], ring.targetAngle));
+      const isAligned = targetDiff <= ring.tolerance;
+      state.ringAligned[index] = isAligned;
+      if (!isAligned) {
+        allAligned = false;
+      }
     });
+
+    state.allRingsAligned = allAligned;
 
     for (const mote of this.motes) {
       mote.y -= mote.speedY * dt;
@@ -517,7 +648,7 @@ class ConservatoryScene {
 
     // Central glow
     const radial = ctx.createRadialGradient(0, 0, 12, 0, 0, 230);
-    radial.addColorStop(0, CONFIG.PALETTE.glow);
+    radial.addColorStop(0, state.allRingsAligned ? CONFIG.PALETTE.crystalGlow : CONFIG.PALETTE.glow);
     radial.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = radial;
     ctx.beginPath();
@@ -526,26 +657,83 @@ class ConservatoryScene {
 
     level.rings.forEach((ring, index) => {
       const angle = state.ringAngles[index];
+      const isSelected = index === state.selectedRingIndex;
+      const isAligned = state.ringAligned[index];
+
+      // Target alignment notch on the outer guide
+      ctx.save();
+      ctx.rotate(ring.targetAngle);
+      ctx.strokeStyle = isAligned ? CONFIG.PALETTE.crystal : CONFIG.PALETTE.brassDim;
+      ctx.lineWidth = isAligned ? 2.5 : 1.2;
+      ctx.beginPath();
+      ctx.moveTo(ring.radius - 8, 0);
+      ctx.lineTo(ring.radius + 8, 0);
+      ctx.stroke();
+      ctx.restore();
+
       ctx.save();
       ctx.rotate(angle);
 
-      ctx.strokeStyle = CONFIG.PALETTE.brass;
-      ctx.lineWidth = index === 0 ? 3 : 2;
+      // Selection halo
+      if (isSelected) {
+        ctx.strokeStyle = "rgba(232, 223, 200, 0.24)";
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.arc(0, 0, ring.radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Main brass/crystal ring
+      ctx.strokeStyle = isAligned
+        ? CONFIG.PALETTE.crystal
+        : isSelected
+          ? CONFIG.PALETTE.parchment
+          : CONFIG.PALETTE.brass;
+      ctx.lineWidth = isSelected ? 3.5 : 2.2;
       ctx.beginPath();
       ctx.arc(0, 0, ring.radius, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.fillStyle = CONFIG.PALETTE.parchment;
+      // Engraved degree ticks
+      ctx.strokeStyle = isAligned ? "rgba(126, 232, 250, 0.5)" : CONFIG.PALETTE.brassDim;
+      ctx.lineWidth = 1;
+      for (let t = 0; t < 12; t += 1) {
+        const tickAngle = (t * Math.PI) / 6;
+        const tx1 = Math.cos(tickAngle) * (ring.radius - 5);
+        const ty1 = Math.sin(tickAngle) * (ring.radius - 5);
+        const tx2 = Math.cos(tickAngle) * (ring.radius + 5);
+        const ty2 = Math.sin(tickAngle) * (ring.radius + 5);
+        ctx.beginPath();
+        ctx.moveTo(tx1, ty1);
+        ctx.lineTo(tx2, ty2);
+        ctx.stroke();
+      }
+
+      // Pressed-flora specimen capsule & botanical alignment marker
+      ctx.fillStyle = isAligned ? CONFIG.PALETTE.crystal : CONFIG.PALETTE.leafLight;
+      ctx.strokeStyle = CONFIG.PALETTE.parchment;
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(ring.radius, 0, 5, 0, Math.PI * 2);
+      ctx.arc(ring.radius, 0, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Botanical petal pointer
+      ctx.fillStyle = isAligned ? CONFIG.PALETTE.crystal : CONFIG.PALETTE.blossom;
+      ctx.beginPath();
+      ctx.moveTo(ring.radius + 14, 0);
+      ctx.lineTo(ring.radius + 5, -4);
+      ctx.lineTo(ring.radius + 5, 4);
+      ctx.closePath();
       ctx.fill();
 
       ctx.restore();
     });
 
-    ctx.fillStyle = CONFIG.PALETTE.crystal;
+    // Triangulation core
+    ctx.fillStyle = state.allRingsAligned ? CONFIG.PALETTE.crystal : CONFIG.PALETTE.brass;
     ctx.beginPath();
-    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+    ctx.arc(0, 0, 9, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
