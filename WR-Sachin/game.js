@@ -4,6 +4,7 @@ import { Hypsometer } from './hypsometer.js';
 import { HazardManager } from './hazards.js';
 import { LevelManager } from './levels.js';
 import { UI } from './ui.js';
+import { AudioManager } from './audio.js';
 
 export class Game {
     constructor(canvas) {
@@ -28,6 +29,7 @@ export class Game {
         this.hazards = new HazardManager();
         this.levels = new LevelManager();
         this.ui = new UI();
+        this.audio = new AudioManager();
         this.player = new Player(120, this.height - 120);
 
         this.snowParticles = this.createSnowParticles(90);
@@ -52,11 +54,12 @@ export class Game {
                 this.hypsometer.adjustTubes(-5, 5);
             }
             if (e.code === 'KeyB' && this.state === 'playing') {
-                this.hypsometer.startBoiling();
+                if (this.hypsometer.startBoiling()) this.audio.playBoil();
             }
             if (e.code === 'KeyM' && this.state === 'playing') {
                 if (this.hypsometer.measureElevation(1)) {
                     this.levels.activateBridge(0);
+                    this.audio.playBridge();
                 }
             }
         });
