@@ -9,11 +9,13 @@ export class Game {
     constructor(canvas) {
         this.canvas = canvas;
         this.ctx = canvas.getContext('2d');
+        this.ctx.imageSmoothingEnabled = false;
         this.width = canvas.width;
         this.height = canvas.height;
 
         this.lastTime = 0;
         this.isRunning = false;
+        this.elapsed = 0;
 
         this.physics = new Physics();
         this.hypsometer = new Hypsometer();
@@ -21,6 +23,22 @@ export class Game {
         this.levels = new LevelManager();
         this.ui = new UI();
         this.player = new Player(120, this.height - 120);
+
+        this.snowParticles = this.createSnowParticles(90);
+    }
+
+    createSnowParticles(count) {
+        const particles = [];
+        for (let i = 0; i < count; i++) {
+            particles.push({
+                x: Math.random() * this.width,
+                y: Math.random() * this.height,
+                size: Math.random() < 0.7 ? 2 : 3,
+                speedY: 25 + Math.random() * 45,
+                speedX: -12 - Math.random() * 18,
+            });
+        }
+        return particles;
     }
 
     init() {
@@ -48,26 +66,73 @@ export class Game {
     }
 
     update(dt) {
+        this.elapsed += dt;
         this.player.update(dt, this.physics);
         this.hazards.update(dt);
         this.hypsometer.update(this.player.y, this.height);
         this.ui.updateHypsometer(this.hypsometer.getReadings());
+        this.updateSnow(dt);
+    }
+
+    updateSnow(dt) {
+        for (const p of this.snowParticles) {
+            p.x += p.speedX * dt;
+            p.y += p.speedY * dt;
+            if (p.y > this.height) {
+                p.y = -4;
+                p.x = Math.random() * this.width;
+            }
+            if (p.x < 0) {
+                p.x = this.width;
+            }
+        }
     }
 
     render() {
         this.ctx.clearRect(0, 0, this.width, this.height);
         this.renderBackground();
+        this.renderGlacierLighting();
         this.levels.render(this.ctx, this.width, this.height);
+        this.renderAtmosphericFog();
         this.hazards.render(this.ctx);
         this.player.render(this.ctx);
+        this.renderSnow();
     }
 
     renderBackground() {
         const gradient = this.ctx.createLinearGradient(0, 0, 0, this.height);
-        gradient.addColorStop(0, '#0f2942');
-        gradient.addColorStop(0.6, '#1f4e78');
-        gradient.addColorStop(1, '#cde6ff');
+        gradient.addColorStop(0, '#091d36');
+        gradient.addColorStop(0.55, '#1a4570');
+        gradient.addColorStop(1, '#a9d6f5');
         this.ctx.fillStyle = gradient;
         this.ctx.fillRect(0, 0, this.width, this.height);
+    }
+
+    renderGlacierLighting() {
+        this.ctx.save();
+        this.ctx.fillStyle = 'rgba(180, 235, 255, 0.08)';
+        this.ctx.beginPath();
+        this.ctx.moveTo(140, 0);
+        this.ctx.lineTo(300, 0);
+        this.ctx.lineTo(460, this.height);
+        this.ctx.lineTo(220, this.height);
+        this.ctx.closePath();
+        this.ctx.fill();
+        this.ctx.restore();
+    }
+
+    renderAtmosphericFog() {
+        const drift = Math.sin(this.elapsed * 0.4) * 20;
+        this.ctx.fillStyle = 'rgba(210, 238, 255, 0.14)';
+        this.ctx.fillRect(0, 390 + drift * 0.1, this.width, 40);
+        this.ctx.fillStyle = 'rgba(230, 246, 255, 0.18)';
+        this.ctx.fillRect(0, 430, this.width, 30);
+    }
+
+    renderSnow() {
+        this.ctx.fillStyle = '#f0f8ff';
+        for (const p of this.snowParticles) {
+            this.ctx.fillRect(Math.floor(p.x), Math.floor(p.y), p.size, p.size);
+        }
     }
 }
