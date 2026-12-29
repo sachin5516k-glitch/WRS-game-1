@@ -15,7 +15,12 @@ export class Game {
 
         this.lastTime = 0;
         this.isRunning = false;
+        this.state = 'menu';
         this.elapsed = 0;
+        this.settings = {
+            snowEnabled: true,
+            fogEnabled: true,
+        };
 
         this.physics = new Physics();
         this.hypsometer = new Hypsometer();
@@ -44,6 +49,25 @@ export class Game {
     init() {
         this.levels.loadLevel(0);
         this.ui.updateHypsometer(this.hypsometer.getReadings());
+        this.ui.bindMenuEvents({
+            onPlay: () => this.startGame(0),
+            onSelectLevel: (levelIndex) => this.startGame(levelIndex),
+            onToggleSnow: (enabled) => { this.settings.snowEnabled = enabled; },
+            onToggleFog: (enabled) => { this.settings.fogEnabled = enabled; },
+            onReturnToMenu: () => this.returnToMenu(),
+        });
+        this.ui.showMenu();
+    }
+
+    startGame(levelIndex = 0) {
+        this.levels.loadLevel(levelIndex);
+        this.state = 'playing';
+        this.ui.hideMenu();
+    }
+
+    returnToMenu() {
+        this.state = 'menu';
+        this.ui.showMenu();
     }
 
     start() {
@@ -67,11 +91,16 @@ export class Game {
 
     update(dt) {
         this.elapsed += dt;
+        if (this.settings.snowEnabled) {
+            this.updateSnow(dt);
+        }
+
+        if (this.state !== 'playing') return;
+
         this.player.update(dt, this.physics);
         this.hazards.update(dt);
         this.hypsometer.update(this.player.y, this.height);
         this.ui.updateHypsometer(this.hypsometer.getReadings());
-        this.updateSnow(dt);
     }
 
     updateSnow(dt) {
@@ -93,10 +122,16 @@ export class Game {
         this.renderBackground();
         this.renderGlacierLighting();
         this.levels.render(this.ctx, this.width, this.height);
-        this.renderAtmosphericFog();
-        this.hazards.render(this.ctx);
-        this.player.render(this.ctx);
-        this.renderSnow();
+        if (this.settings.fogEnabled) {
+            this.renderAtmosphericFog();
+        }
+        if (this.state === 'playing') {
+            this.hazards.render(this.ctx);
+            this.player.render(this.ctx);
+        }
+        if (this.settings.snowEnabled) {
+            this.renderSnow();
+        }
     }
 
     renderBackground() {
