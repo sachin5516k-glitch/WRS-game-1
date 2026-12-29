@@ -10,18 +10,28 @@ const CONFIG = Object.freeze({
   LOGICAL_HEIGHT: 720,
   MAX_DT: 0.05,
   PALETTE: Object.freeze({
-    bgTop: "#0e1a16",
-    bgBottom: "#172922",
-    glassFrame: "#294238",
-    glassPane: "rgba(130, 185, 165, 0.06)",
+    bgTop: "#060c12",
+    bgMid: "#0d1b22",
+    bgBottom: "#122520",
+    starlight: "#dce8f5",
+    moonGlow: "rgba(150, 195, 235, 0.14)",
+    glassFrame: "#243b36",
+    glassHighlight: "rgba(165, 215, 205, 0.12)",
+    glassPane: "rgba(130, 185, 165, 0.05)",
     brass: "#c9a86a",
+    brassDark: "#7d6336",
     brassDim: "rgba(201, 168, 106, 0.35)",
     parchment: "#e8dfc8",
     mutedText: "#9db0a6",
-    leafDark: "#1c332a",
-    leafMid: "#2c4d3e",
-    leafLight: "#4b7a62",
-    glow: "rgba(218, 190, 120, 0.22)"
+    leafDeep: "#0e1d18",
+    leafDark: "#173027",
+    leafMid: "#244739",
+    leafLight: "#3b6b56",
+    blossom: "#d99b82",
+    crystal: "#7ee8fa",
+    crystalGlow: "rgba(126, 232, 250, 0.22)",
+    lanternGlow: "rgba(240, 188, 105, 0.18)",
+    glow: "rgba(218, 190, 120, 0.2)"
   }),
   ASTROLABE: Object.freeze({
     centerX: 640,
@@ -181,11 +191,19 @@ class InputManager {
 class ConservatoryScene {
   constructor() {
     this.motes = Array.from({ length: CONFIG.MOTE_COUNT }, (_, i) => ({
-      x: ((i * 197) % CONFIG.LOGICAL_WIDTH),
-      y: ((i * 113) % CONFIG.LOGICAL_HEIGHT),
-      radius: 1.2 + (i % 3) * 0.7,
-      speedY: 8 + (i % 5) * 3,
+      x: (i * 197) % CONFIG.LOGICAL_WIDTH,
+      y: (i * 113) % CONFIG.LOGICAL_HEIGHT,
+      radius: 1.1 + (i % 3) * 0.7,
+      speedY: 7 + (i % 5) * 2.5,
       driftPhase: i * 0.7
+    }));
+
+    this.stars = Array.from({ length: 56 }, (_, i) => ({
+      x: (i * 229 + 41) % CONFIG.LOGICAL_WIDTH,
+      y: (i * 97 + 19) % 340,
+      radius: (i % 4 === 0 ? 1.7 : 1.0),
+      twinkleSpeed: 1.2 + (i % 5) * 0.45,
+      phase: i * 0.9
     }));
   }
 
@@ -208,18 +226,23 @@ class ConservatoryScene {
     const w = CONFIG.LOGICAL_WIDTH;
     const h = CONFIG.LOGICAL_HEIGHT;
     const level = LEVELS[state.currentLevelId];
+    const t = state.elapsedTime;
 
-    this.drawBackdrop(ctx, w, h, level);
-    this.drawGlasshouseArches(ctx, w, h);
-    this.drawBotanicalSilhouettes(ctx, w, h);
+    this.drawCelestialSky(ctx, w, h, level, t);
+    this.drawGlasshouseArchitecture(ctx, w, h);
+    this.drawLabStructures(ctx, w, h, t);
+    this.drawExoticPlants(ctx, w, h, t);
+    this.drawMechanicalPlatform(ctx, w, h);
+    this.drawCrystalBeamAndIndicators(ctx, w, h, level, t);
     this.drawMotes(ctx);
     this.drawAstrolabe(ctx, state, level);
     this.drawHeader(ctx, w, level);
   }
 
-  drawBackdrop(ctx, w, h, level) {
+  drawCelestialSky(ctx, w, h, level, t) {
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, CONFIG.PALETTE.bgTop);
+    grad.addColorStop(0.55, CONFIG.PALETTE.bgMid);
     grad.addColorStop(1, CONFIG.PALETTE.bgBottom);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
@@ -227,80 +250,256 @@ class ConservatoryScene {
     ctx.fillStyle = level.ambientTint;
     ctx.fillRect(0, 0, w, h);
 
-    const radial = ctx.createRadialGradient(
-      CONFIG.ASTROLABE.centerX,
-      CONFIG.ASTROLABE.centerY,
-      20,
-      CONFIG.ASTROLABE.centerX,
-      CONFIG.ASTROLABE.centerY,
-      360
-    );
-    radial.addColorStop(0, CONFIG.PALETTE.glow);
-    radial.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = radial;
+    // Moonlit halo in upper sky
+    const moonX = w * 0.78;
+    const moonY = 128;
+    const moonGlow = ctx.createRadialGradient(moonX, moonY, 8, moonX, moonY, 210);
+    moonGlow.addColorStop(0, "rgba(215, 232, 250, 0.24)");
+    moonGlow.addColorStop(0.4, CONFIG.PALETTE.moonGlow);
+    moonGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = moonGlow;
     ctx.fillRect(0, 0, w, h);
+
+    // Crescent moon
+    ctx.save();
+    ctx.fillStyle = "rgba(232, 240, 252, 0.85)";
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = CONFIG.PALETTE.bgTop;
+    ctx.beginPath();
+    ctx.arc(moonX + 8, moonY - 5, 19, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Twinkling stars
+    ctx.save();
+    for (const star of this.stars) {
+      const alpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(t * star.twinkleSpeed + star.phase));
+      ctx.fillStyle = `rgba(220, 232, 245, ${alpha.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
-  drawGlasshouseArches(ctx, w, h) {
+  drawGlasshouseArchitecture(ctx, w, h) {
     ctx.save();
-    ctx.strokeStyle = CONFIG.PALETTE.glassFrame;
-    ctx.lineWidth = 2;
 
-    const archCount = 4;
-    const spacing = w / archCount;
-    for (let i = 0; i <= archCount; i += 1) {
-      const x = i * spacing;
+    // Soft moonlight shafts through dome
+    const shaft = ctx.createLinearGradient(w * 0.65, 60, w * 0.45, h * 0.78);
+    shaft.addColorStop(0, "rgba(170, 210, 235, 0.08)");
+    shaft.addColorStop(1, "rgba(170, 210, 235, 0)");
+    ctx.fillStyle = shaft;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.55, 70);
+    ctx.lineTo(w * 0.82, 70);
+    ctx.lineTo(w * 0.62, h - 60);
+    ctx.lineTo(w * 0.34, h - 60);
+    ctx.closePath();
+    ctx.fill();
+
+    // Outer conservatory dome & ribs
+    ctx.strokeStyle = CONFIG.PALETTE.glassFrame;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(w / 2, 210, w * 0.46, Math.PI, 0);
+    ctx.stroke();
+
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = CONFIG.PALETTE.glassHighlight;
+    ctx.beginPath();
+    ctx.arc(w / 2, 210, w * 0.445, Math.PI + 0.06, -0.06);
+    ctx.stroke();
+
+    // Vertical iron mullions
+    const columns = [90, 250, 1030, 1190];
+    ctx.strokeStyle = CONFIG.PALETTE.glassFrame;
+    ctx.lineWidth = 2.5;
+    for (const x of columns) {
       ctx.beginPath();
-      ctx.moveTo(x, h);
+      ctx.moveTo(x, h - 36);
       ctx.lineTo(x, 120);
       ctx.stroke();
     }
 
-    ctx.beginPath();
-    ctx.arc(w / 2, 160, w * 0.44, Math.PI, 0);
-    ctx.stroke();
-
+    // Horizontal transom & brass border
     ctx.strokeStyle = CONFIG.PALETTE.brassDim;
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 1.2;
     ctx.strokeRect(24, 24, w - 48, h - 48);
     ctx.restore();
   }
 
-  drawBotanicalSilhouettes(ctx, w, h) {
+  drawLabStructures(ctx, w, h, t) {
     ctx.save();
+
+    // Left botanical specimen cabinet & pressed-flower frames
+    const leftX = 48;
+    const baseY = h - 42;
+    ctx.fillStyle = "rgba(18, 32, 28, 0.9)";
+    ctx.strokeStyle = CONFIG.PALETTE.brassDim;
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(leftX, baseY - 190, 145, 190);
+    ctx.strokeRect(leftX, baseY - 190, 145, 190);
+
+    // Pressed flower frames on cabinet
+    for (let i = 0; i < 2; i += 1) {
+      const fx = leftX + 18 + i * 60;
+      const fy = baseY - 168;
+      ctx.fillStyle = "rgba(232, 223, 200, 0.08)";
+      ctx.fillRect(fx, fy, 48, 64);
+      ctx.strokeRect(fx, fy, 48, 64);
+
+      // Pressed stem silhouette
+      ctx.strokeStyle = CONFIG.PALETTE.leafLight;
+      ctx.beginPath();
+      ctx.moveTo(fx + 24, fy + 54);
+      ctx.quadraticCurveTo(fx + 20, fy + 30, fx + 27, fy + 12);
+      ctx.stroke();
+      ctx.fillStyle = CONFIG.PALETTE.blossom;
+      ctx.beginPath();
+      ctx.arc(fx + 27, fy + 14, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = CONFIG.PALETTE.brassDim;
+    }
+
+    // Right glass cloche & brass lantern sconce
+    const rightX = w - 185;
+    ctx.fillStyle = "rgba(18, 32, 28, 0.9)";
+    ctx.fillRect(rightX, baseY - 140, 135, 140);
+    ctx.strokeRect(rightX, baseY - 140, 135, 140);
+
+    // Glass cloche dome
+    ctx.fillStyle = CONFIG.PALETTE.glassPane;
+    ctx.strokeStyle = CONFIG.PALETTE.glassHighlight;
+    ctx.beginPath();
+    ctx.arc(rightX + 68, baseY - 140, 38, Math.PI, 0);
+    ctx.lineTo(rightX + 106, baseY - 140);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Warm lantern glow on both sides
+    const pulse = 0.85 + 0.15 * Math.sin(t * 2.1);
+    for (const lx of [leftX + 72, rightX + 68]) {
+      const ly = baseY - 210;
+      const lGlow = ctx.createRadialGradient(lx, ly, 4, lx, ly, 95 * pulse);
+      lGlow.addColorStop(0, CONFIG.PALETTE.lanternGlow);
+      lGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = lGlow;
+      ctx.fillRect(lx - 100, ly - 100, 200, 200);
+    }
+
+    ctx.restore();
+  }
+
+  drawExoticPlants(ctx, w, h, t) {
+    ctx.save();
+    const sway = Math.sin(t * 0.9) * 0.03;
     const fronds = [
-      { x: 110, y: h - 24, scale: 1.0, flip: 1 },
-      { x: 210, y: h - 24, scale: 0.78, flip: 1 },
-      { x: w - 110, y: h - 24, scale: 1.0, flip: -1 },
-      { x: w - 210, y: h - 24, scale: 0.78, flip: -1 }
+      { x: 75, y: h - 24, scale: 1.05, flip: 1 },
+      { x: 185, y: h - 24, scale: 0.82, flip: 1 },
+      { x: w - 75, y: h - 24, scale: 1.05, flip: -1 },
+      { x: w - 185, y: h - 24, scale: 0.82, flip: -1 }
     ];
 
     for (const frond of fronds) {
       ctx.save();
       ctx.translate(frond.x, frond.y);
       ctx.scale(frond.flip * frond.scale, frond.scale);
+      ctx.rotate(sway * frond.flip);
 
-      ctx.fillStyle = CONFIG.PALETTE.leafDark;
+      ctx.fillStyle = CONFIG.PALETTE.leafDeep;
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(35, -120, 95, -210);
-      ctx.quadraticCurveTo(40, -140, 12, 0);
+      ctx.quadraticCurveTo(38, -128, 98, -218);
+      ctx.quadraticCurveTo(42, -145, 14, 0);
       ctx.fill();
 
       ctx.fillStyle = CONFIG.PALETTE.leafMid;
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(-25, -95, -65, -165);
-      ctx.quadraticCurveTo(-18, -100, 6, 0);
+      ctx.quadraticCurveTo(-24, -96, -64, -168);
+      ctx.quadraticCurveTo(-18, -102, 6, 0);
+      ctx.fill();
+
+      ctx.fillStyle = CONFIG.PALETTE.blossom;
+      ctx.beginPath();
+      ctx.arc(88, -204, 4.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
     ctx.restore();
   }
 
+  drawMechanicalPlatform(ctx, w, h) {
+    const cx = CONFIG.ASTROLABE.centerX;
+    const baseY = h - 42;
+
+    ctx.save();
+    // Brass pedestal under astrolabe
+    ctx.fillStyle = "#16241f";
+    ctx.strokeStyle = CONFIG.PALETTE.brassDark;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - 190, baseY);
+    ctx.lineTo(cx - 140, baseY - 34);
+    ctx.lineTo(cx + 140, baseY - 34);
+    ctx.lineTo(cx + 190, baseY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Support struts
+    ctx.strokeStyle = CONFIG.PALETTE.brassDim;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - 95, baseY - 34);
+    ctx.lineTo(cx - 42, CONFIG.ASTROLABE.centerY + 185);
+    ctx.moveTo(cx + 95, baseY - 34);
+    ctx.lineTo(cx + 42, CONFIG.ASTROLABE.centerY + 185);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawCrystalBeamAndIndicators(ctx, w, h, level, t) {
+    const cx = CONFIG.ASTROLABE.centerX;
+    const cy = CONFIG.ASTROLABE.centerY;
+
+    ctx.save();
+    // Subtle vertical crystal resonance beam
+    const beamGrad = ctx.createLinearGradient(cx, 110, cx, cy);
+    beamGrad.addColorStop(0, "rgba(126, 232, 250, 0)");
+    beamGrad.addColorStop(0.5, CONFIG.PALETTE.crystalGlow);
+    beamGrad.addColorStop(1, "rgba(126, 232, 250, 0.04)");
+    ctx.fillStyle = beamGrad;
+    ctx.fillRect(cx - 10, 110, 20, cy - 110);
+
+    // Celestial indicator nodes around outer ring
+    level.specimenSlots.forEach((slot, idx) => {
+      const r = CONFIG.ASTROLABE.outerRadius + 28;
+      const sx = cx + Math.cos(slot.angle) * r;
+      const sy = cy + Math.sin(slot.angle) * r;
+      const pulse = 0.6 + 0.4 * Math.sin(t * 2 + idx);
+
+      ctx.fillStyle = `rgba(126, 232, 250, ${(0.35 * pulse).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = CONFIG.PALETTE.brassDim;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 10, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
   drawMotes(ctx) {
     ctx.save();
-    ctx.fillStyle = "rgba(232, 223, 200, 0.35)";
+    ctx.fillStyle = "rgba(232, 223, 200, 0.42)";
     for (const mote of this.motes) {
       ctx.beginPath();
       ctx.arc(mote.x, mote.y, mote.radius, 0, Math.PI * 2);
@@ -315,6 +514,15 @@ class ConservatoryScene {
 
     ctx.save();
     ctx.translate(cx, cy);
+
+    // Central glow
+    const radial = ctx.createRadialGradient(0, 0, 12, 0, 0, 230);
+    radial.addColorStop(0, CONFIG.PALETTE.glow);
+    radial.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = radial;
+    ctx.beginPath();
+    ctx.arc(0, 0, 230, 0, Math.PI * 2);
+    ctx.fill();
 
     level.rings.forEach((ring, index) => {
       const angle = state.ringAngles[index];
@@ -335,9 +543,9 @@ class ConservatoryScene {
       ctx.restore();
     });
 
-    ctx.fillStyle = CONFIG.PALETTE.brass;
+    ctx.fillStyle = CONFIG.PALETTE.crystal;
     ctx.beginPath();
-    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.arc(0, 0, 8, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
@@ -348,11 +556,11 @@ class ConservatoryScene {
     ctx.textAlign = "center";
     ctx.fillStyle = CONFIG.PALETTE.parchment;
     ctx.font = "600 24px Georgia, serif";
-    ctx.fillText(CONFIG.TITLE, w / 2, 62);
+    ctx.fillText(CONFIG.TITLE, w / 2, 60);
 
     ctx.fillStyle = CONFIG.PALETTE.mutedText;
     ctx.font = "14px Georgia, serif";
-    ctx.fillText(`${level.name} — ${level.subtitle}`, w / 2, 86);
+    ctx.fillText(`${level.name} — ${level.subtitle}`, w / 2, 84);
     ctx.restore();
   }
 }
