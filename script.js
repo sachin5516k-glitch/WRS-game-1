@@ -46,7 +46,9 @@ const CONFIG = Object.freeze({
     halfLength: 170,
     safeHalfWidth: 56,
     criticalHalfWidth: 142,
-    maxTilt: 0.28
+    maxTilt: 0.28,
+    safeAngleThreshold: 0.08,
+    criticalAngleThreshold: 0.2
   }),
   MOTE_COUNT: 28
 });
@@ -169,7 +171,8 @@ function createInitialGameState() {
     },
     beam: {
       angle: 0,
-      angularVel: 0
+      angularVel: 0,
+      status: "balanced"
     },
     crystal: {
       offsetX: 0,
@@ -205,6 +208,7 @@ function resetLevelState(state) {
   state.triangulation.valid = false;
   state.beam.angle = 0;
   state.beam.angularVel = 0;
+  state.beam.status = "balanced";
   state.crystal.offsetX = 0;
   state.crystal.vx = 0;
   state.crystal.fallY = 0;
@@ -514,15 +518,32 @@ class ConservatoryScene {
       }
     });
 
-    // Player counter-tilt controls (Z / C or , / .)
-    if (state.keys.KeyZ || state.keys.Comma) torque -= 0.55;
-    if (state.keys.KeyC || state.keys.Period) torque += 0.55;
+    // Crystal weight response: off-center crystal tips the beam further
+    const weightTorque = (state.crystal.offsetX / CONFIG.BEAM.halfLength) * 0.24;
+    torque += weightTorque;
 
-    state.beam.angularVel += (torque - state.beam.angle * 2.2 - state.beam.angularVel * 3.0) * dt;
+    // Player counter-tilt controls (Z / C or , / .)
+    if (state.keys.KeyZ || state.keys.Comma) torque -= 0.62;
+    if (state.keys.KeyC || state.keys.Period) torque += 0.62;
+
+    // Celestial stabilization when all rings are aligned
+    const springK = state.triangulation.valid ? 3.2 : 2.3;
+    const damping = state.triangulation.valid ? 4.0 : 3.2;
+
+    state.beam.angularVel += (torque - state.beam.angle * springK - state.beam.angularVel * damping) * dt;
     state.beam.angle = Math.max(
       -CONFIG.BEAM.maxTilt,
       Math.min(CONFIG.BEAM.maxTilt, state.beam.angle + state.beam.angularVel * dt)
     );
+
+    const absAngle = Math.abs(state.beam.angle);
+    if (absAngle <= CONFIG.BEAM.safeAngleThreshold) {
+      state.beam.status = "balanced";
+    } else if (absAngle <= CONFIG.BEAM.criticalAngleThreshold) {
+      state.beam.status = "tilted";
+    } else {
+      state.beam.status = "critical";
+    }
 
     // Crystal sliding physics along tilted beam
     const accel = Math.sin(state.beam.angle) * 440 - state.crystal.vx * 1.9;
@@ -1149,13 +1170,14 @@ class ConservatoryScene {
 
     ctx.restore();
 
-    // Stability indicator bar
+    // Stability & beam inclination indicator
+    const tiltDeg = ((state.beam.angle * 180) / Math.PI).toFixed(1);
     ctx.save();
-    ctx.fillStyle = CONFIG.PALETTE.mutedText;
+    ctx.fillStyle = state.beam.status === "critical" ? "#f29e74" : CONFIG.PALETTE.mutedText;
     ctx.font = "12px Georgia, serif";
     ctx.textAlign = "center";
     ctx.fillText(
-      `Crystal Stability: ${Math.round(state.crystal.stability)}% (${state.crystal.status.toUpperCase()})  |  Tilt: Z / C`,
+      `Crystal Stability: ${Math.round(state.crystal.stability)}% (${state.crystal.status.toUpperCase()})  |  Beam Tilt: ${tiltDeg}° (${state.beam.status})  |  Z / C`,
       bx,
       by + 28
     );
