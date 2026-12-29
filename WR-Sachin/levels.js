@@ -56,6 +56,13 @@ export class LevelManager {
         return this.activePlatforms;
     }
 
+    activateBridge(index = 0) {
+        const bridges = this.activePlatforms.filter((p) => p.type === 'bridge');
+        if (bridges[index]) {
+            bridges[index].active = true;
+        }
+    }
+
     update(dt) {
         for (const plat of this.activePlatforms) {
             if (plat.type === 'moving') {

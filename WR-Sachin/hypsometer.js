@@ -48,6 +48,17 @@ export class Hypsometer {
         return true;
     }
 
+    measureElevation(dt = 0.5) {
+        if (!this.canMeasure()) return false;
+        this.measureProgress = Math.min(100, this.measureProgress + 100 * dt);
+        if (this.measureProgress >= 100) {
+            this.measuredElevation = Math.abs(this.lowerTarget - this.upperTarget);
+            this.bridgeActivated = true;
+            return true;
+        }
+        return false;
+    }
+
     canMeasure() {
         return this.tubesAligned && this.isBoiling && this.temperature >= this.requiredTemp;
     }

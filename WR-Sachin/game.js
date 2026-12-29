@@ -53,6 +53,11 @@ export class Game {
             if (e.code === 'KeyB' && this.state === 'playing') {
                 this.hypsometer.startBoiling();
             }
+            if (e.code === 'KeyM' && this.state === 'playing') {
+                if (this.hypsometer.measureElevation(1)) {
+                    this.levels.activateBridge(0);
+                }
+            }
         });
 
         window.addEventListener('keyup', (e) => {
