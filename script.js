@@ -162,7 +162,7 @@ function shortestAngleDiff(a, b) {
 function createInitialGameState() {
   const levelConfig = LEVELS[1];
   return {
-    phase: "running",
+    phase: "menu",
     isPaused: false,
     currentLevelId: 1,
     elapsedTime: 0,
@@ -1568,7 +1568,7 @@ class Game {
 
     await this.assets.loadAll();
     this.state.assetsLoaded = true;
-    this.state.phase = "running";
+    this.bindMenuUI();
 
     this.lastTimestamp = performance.now();
     const tick = (now) => {
@@ -1582,6 +1582,33 @@ class Game {
     };
 
     this.rafId = requestAnimationFrame(tick);
+  }
+
+  bindMenuUI() {
+    const overlay = document.getElementById("ui-overlay");
+    const menuPanel = document.getElementById("menu-panel");
+    const levelPanel = document.getElementById("level-panel");
+    const tutorialPanel = document.getElementById("tutorial-panel");
+    if (!overlay) return;
+
+    const showPanel = (panel) => {
+      [menuPanel, levelPanel, tutorialPanel].forEach((p) => p && p.classList.add("hidden"));
+      if (panel) panel.classList.remove("hidden");
+    };
+
+    const startLevel = (id) => {
+      switchLevel(this.state, id);
+      this.state.phase = "running";
+      overlay.classList.remove("visible");
+    };
+
+    document.getElementById("btn-play")?.addEventListener("click", () => startLevel(1));
+    document.getElementById("btn-levels")?.addEventListener("click", () => showPanel(levelPanel));
+    document.getElementById("btn-tutorial")?.addEventListener("click", () => showPanel(tutorialPanel));
+    document.getElementById("btn-lvl-1")?.addEventListener("click", () => startLevel(1));
+    document.getElementById("btn-lvl-2")?.addEventListener("click", () => startLevel(2));
+    document.getElementById("btn-lvl-back")?.addEventListener("click", () => showPanel(menuPanel));
+    document.getElementById("btn-tut-back")?.addEventListener("click", () => showPanel(menuPanel));
   }
 
   update(dt) {

@@ -9,6 +9,40 @@
 <body>
   <main id="game-shell" aria-label="Herbarium Astrolabe G1039">
     <canvas id="game-canvas" width="1280" height="720"></canvas>
+    <div id="ui-overlay" class="visible">
+      <section id="menu-panel" class="panel">
+        <p class="eyebrow">Botanical-Celestial Puzzle</p>
+        <h1>Herbarium Astrolabe G1039</h1>
+        <p class="subtitle">Align the pressed-flora rings, balance the crystal payload, and lock star triangulation before dawn.</p>
+        <div class="btn-group">
+          <button id="btn-play" class="btn primary" type="button">Begin Alignment</button>
+          <button id="btn-levels" class="btn" type="button">Select Observatory</button>
+          <button id="btn-tutorial" class="btn" type="button">Field Guide</button>
+        </div>
+      </section>
+
+      <section id="level-panel" class="panel hidden">
+        <h2>Select Observatory</h2>
+        <div class="btn-group">
+          <button id="btn-lvl-1" class="btn primary" type="button">Level 1 — Vernal Glasshouse (90s)</button>
+          <button id="btn-lvl-2" class="btn" type="button">Level 2 — Nocturne Observatory (75s)</button>
+          <button id="btn-lvl-back" class="btn" type="button">Back</button>
+        </div>
+      </section>
+
+      <section id="tutorial-panel" class="panel hidden">
+        <h2>Field Guide</h2>
+        <ul class="guide-list">
+          <li><strong>Select Ring:</strong> Click a ring or press <code>1–3</code> / <code>W</code>–<code>S</code></li>
+          <li><strong>Rotate Ring:</strong> Drag, click <code>-15°/+15°</code>, or press <code>A</code>–<code>D</code> / <code>Q</code>–<code>E</code></li>
+          <li><strong>Balance Crystal:</strong> Tilt beam with <code>Z</code> / <code>C</code> to keep crystal in the cyan safe zone</li>
+          <li><strong>Controls:</strong> <code>Space</code> snap • <code>P</code> pause • <code>R</code> restart</li>
+        </ul>
+        <div class="btn-group">
+          <button id="btn-tut-back" class="btn primary" type="button">Back</button>
+        </div>
+      </section>
+    </div>
   </main>
   <script src="script.js"></script>
 </body>
