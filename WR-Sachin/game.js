@@ -109,8 +109,11 @@ export class Game {
     }
 
     resetPlayer() {
-        this.player = new Player(100, 460 - 48);
+        const level = this.levels.getCurrentLevel();
+        const spawn = level?.spawn || { x: 100, y: 412 };
+        this.player = new Player(spawn.x, spawn.y);
         this.hazards.reset();
+        this.hazards.loadCornices(level?.cornices || []);
         this.hypsometer.reset();
     }
 

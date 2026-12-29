@@ -5,6 +5,12 @@ export class LevelManager {
             {
                 name: 'Tutorial Chamber',
                 groundY: 460,
+                spawn: { x: 80, y: 412 },
+                exit: { x: 860, y: 404, width: 36, height: 56 },
+                hypsometerPos: { x: 340, y: 460 },
+                cornices: [
+                    { x: 640, y: 120, width: 48, cycleDelay: 8.0 },
+                ],
                 crevasses: [
                     { x: 420, width: 120 },
                 ],
@@ -50,6 +56,10 @@ export class LevelManager {
             }
             return plat;
         });
+    }
+
+    getCurrentLevel() {
+        return this.levels[this.currentLevel];
     }
 
     getPlatforms() {
@@ -102,6 +112,12 @@ export class LevelManager {
         this.renderIceFormations(ctx, level.iceFormations || []);
         this.renderGlacierFloor(ctx, width, height, level.groundY, level.crevasses || []);
         this.renderPlatforms(ctx);
+        if (level.exit) {
+            ctx.fillStyle = '#48cae4';
+            ctx.fillRect(level.exit.x, level.exit.y, level.exit.width, level.exit.height);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(level.exit.x + 6, level.exit.y + 6, level.exit.width - 12, 16);
+        }
     }
 
     renderPlatforms(ctx) {
