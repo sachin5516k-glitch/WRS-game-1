@@ -1898,6 +1898,7 @@ class Game {
   }
 
   async start() {
+    if (this.rafId) return;
     this.resize();
     window.addEventListener("resize", () => this.resize());
 
