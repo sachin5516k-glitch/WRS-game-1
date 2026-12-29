@@ -16,6 +16,7 @@ export class Game {
         this.lastTime = 0;
         this.isRunning = false;
         this.state = 'menu';
+        this.unlockedLevels = 1;
         this.elapsed = 0;
         this.settings = {
             snowEnabled: true,
@@ -93,6 +94,7 @@ export class Game {
             onToggleFog: (enabled) => { this.settings.fogEnabled = enabled; },
             onReturnToMenu: () => this.returnToMenu(),
         });
+        this.ui.updateLevelLocks(this.unlockedLevels);
         this.ui.showMenu();
     }
 
@@ -101,6 +103,16 @@ export class Game {
         this.resetPlayer();
         this.state = 'playing';
         this.ui.hideMenu();
+    }
+
+    completeLevel() {
+        if (this.levels.currentLevel + 1 < this.levels.levels.length) {
+            this.unlockedLevels = Math.max(this.unlockedLevels, this.levels.currentLevel + 2);
+            this.ui.updateLevelLocks(this.unlockedLevels);
+            this.startGame(this.levels.currentLevel + 1);
+        } else {
+            this.returnToMenu();
+        }
     }
 
     restartLevel() {
@@ -119,6 +131,7 @@ export class Game {
 
     returnToMenu() {
         this.state = 'menu';
+        this.ui.updateLevelLocks(this.unlockedLevels);
         this.ui.showMenu();
     }
 
@@ -158,7 +171,15 @@ export class Game {
             this.restartLevel();
             return;
         }
-        this.hypsometer.update(this.player.y, this.height, dt);
+        const level = this.levels.getCurrentLevel();
+        if (level?.exit && this.physics.checkAABB(this.player, level.exit)) {
+            this.completeLevel();
+            return;
+        }
+        if (this.player.y > this.height + 40) {
+            this.restartLevel();
+            return;
+        }
         this.ui.updateHypsometer(this.hypsometer.getReadings());
     }
 

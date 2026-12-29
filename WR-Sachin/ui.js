@@ -36,6 +36,15 @@ export class UI {
         document.getElementById('btn-menu-return')?.addEventListener('click', () => onReturnToMenu());
     }
 
+    updateLevelLocks(unlockedCount) {
+        document.querySelectorAll('.level-btn').forEach((btn) => {
+            const idx = Number(btn.dataset.level || 0);
+            const locked = idx >= unlockedCount;
+            btn.disabled = locked;
+            btn.style.opacity = locked ? '0.45' : '1';
+        });
+    }
+
     showPanel(name) {
         Object.entries(this.panels).forEach(([key, el]) => {
             if (el) el.classList.toggle('hidden', key !== name);
