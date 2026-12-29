@@ -67,6 +67,7 @@ const LEVELS = Object.freeze({
     subtitle: "Level 1 — Solar & Foliate Alignment",
     dawnDuration: 90,
     ambientTint: "rgba(92, 160, 130, 0.08)",
+    contamination: { enabled: false, maxSpores: 0, spawnInterval: 0 },
     rings: [
       {
         id: "outer",
@@ -108,6 +109,7 @@ const LEVELS = Object.freeze({
     subtitle: "Level 2 — Lunar & Bryophyte Resonance",
     dawnDuration: 75,
     ambientTint: "rgba(84, 120, 168, 0.1)",
+    contamination: { enabled: true, maxSpores: 7, spawnInterval: 2.0 },
     rings: [
       {
         id: "outer",
@@ -186,6 +188,9 @@ function createInitialGameState() {
     energy: CONFIG.ENERGY.max,
     dawnRemaining: levelConfig.dawnDuration,
     failReason: null,
+    spores: [],
+    sporeSpawnTimer: 0,
+    contaminationLevel: 0,
     crystal: {
       offsetX: 0,
       vx: 0,
@@ -224,6 +229,9 @@ function resetLevelState(state) {
   state.energy = CONFIG.ENERGY.max;
   state.dawnRemaining = levelConfig.dawnDuration;
   state.failReason = null;
+  state.spores = [];
+  state.sporeSpawnTimer = 0;
+  state.contaminationLevel = 0;
   state.crystal.offsetX = 0;
   state.crystal.vx = 0;
   state.crystal.fallY = 0;
@@ -505,7 +513,9 @@ class ConservatoryScene {
       state.failReason = "dawn";
       return;
     }
-    const rotSpeed = 1.65;
+    const isContaminated = state.contaminationLevel > 35;
+    const rotSpeed = isContaminated ? 0.95 : 1.65;
+    const energyMult = isContaminated ? 1.25 : 1.0;
     const selected = state.selectedRingIndex;
 
     let rotDir = 0;
@@ -514,7 +524,7 @@ class ConservatoryScene {
 
     if (rotDir !== 0 && state.energy > 0) {
       const delta = rotDir * rotSpeed * dt;
-      const cost = Math.abs(delta) * CONFIG.ENERGY.rotateCostPerRad;
+      const cost = Math.abs(delta) * CONFIG.ENERGY.rotateCostPerRad * energyMult;
       if (state.energy >= cost) {
         state.ringDesiredAngles[selected] += delta;
         state.energy = Math.max(0, state.energy - cost);
@@ -530,6 +540,7 @@ class ConservatoryScene {
 
     computeTriangulation(state, level);
     this.updateCrystalPhysics(dt, state, level);
+    this.updateSpores(dt, state, level);
 
     for (const mote of this.motes) {
       mote.y -= mote.speedY * dt;
@@ -617,6 +628,59 @@ class ConservatoryScene {
     }
   }
 
+  updateSpores(dt, state, level) {
+    if (!level.contamination.enabled) {
+      state.spores.length = 0;
+      state.contaminationLevel = 0;
+      return;
+    }
+
+    state.sporeSpawnTimer += dt;
+    if (
+      state.sporeSpawnTimer >= level.contamination.spawnInterval &&
+      state.spores.length < level.contamination.maxSpores
+    ) {
+      state.sporeSpawnTimer = 0;
+      const fromLeft = state.spores.length % 2 === 0;
+      state.spores.push({
+        x: fromLeft ? 220 : CONFIG.LOGICAL_WIDTH - 220,
+        y: 190 + ((state.spores.length * 67) % 280),
+        vx: fromLeft ? 58 : -58,
+        vy: 0,
+        radius: 10,
+        phase: state.elapsedTime + state.spores.length,
+        life: 0,
+        maxLife: 13
+      });
+    }
+
+    let activeHits = 0;
+    const cx = CONFIG.ASTROLABE.centerX;
+    const cy = CONFIG.ASTROLABE.centerY;
+
+    for (let i = state.spores.length - 1; i >= 0; i -= 1) {
+      const s = state.spores[i];
+      s.life += dt;
+      s.x += s.vx * dt;
+      s.y += Math.sin(state.elapsedTime * 2.2 + s.phase) * 38 * dt;
+
+      const dist = Math.hypot(s.x - cx, s.y - cy);
+      if (dist <= CONFIG.ASTROLABE.outerRadius + 14) {
+        activeHits += 1;
+      }
+
+      if (s.life >= s.maxLife || s.x < 160 || s.x > CONFIG.LOGICAL_WIDTH - 160) {
+        state.spores.splice(i, 1);
+      }
+    }
+
+    if (activeHits > 0) {
+      state.contaminationLevel = Math.min(100, state.contaminationLevel + activeHits * 18 * dt);
+    } else {
+      state.contaminationLevel = Math.max(0, state.contaminationLevel - 16 * dt);
+    }
+  }
+
   render(ctx, state) {
     const w = CONFIG.LOGICAL_WIDTH;
     const h = CONFIG.LOGICAL_HEIGHT;
@@ -631,12 +695,14 @@ class ConservatoryScene {
     this.drawCrystalBeamAndIndicators(ctx, w, h, level, t);
     this.drawTriangulationOverlay(ctx, state, level);
     this.drawMotes(ctx);
+    this.drawSpores(ctx, state);
     this.drawAstrolabe(ctx, state, level);
     this.drawCrystalBeamPayload(ctx, state);
     this.drawHeader(ctx, w, level);
     this.drawTriangulationHUD(ctx, state, level);
     this.drawEnergyHUD(ctx, w, state);
     this.drawDawnHUD(ctx, w, state, level);
+    this.drawContaminationHUD(ctx, state, level);
     this.drawControlsHUD(ctx, state, level);
     if (state.isPaused) {
       this.drawPauseOverlay(ctx, w, h);
@@ -1301,6 +1367,54 @@ class ConservatoryScene {
       bx,
       by + 28
     );
+    ctx.restore();
+  }
+
+  drawSpores(ctx, state) {
+    if (state.spores.length === 0) {
+      return;
+    }
+    ctx.save();
+    for (const s of state.spores) {
+      const grad = ctx.createRadialGradient(s.x, s.y, 1, s.x, s.y, s.radius * 2.1);
+      grad.addColorStop(0, "rgba(214, 138, 224, 0.78)");
+      grad.addColorStop(1, "rgba(214, 138, 224, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.radius * 2.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#e8b4f0";
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  drawContaminationHUD(ctx, state, level) {
+    ctx.save();
+    const x = 44;
+    const y = 264;
+    const w = 236;
+    const h = 48;
+    const isWarn = state.contaminationLevel > 35;
+
+    ctx.fillStyle = "rgba(12, 22, 19, 0.82)";
+    ctx.strokeStyle = isWarn ? "#d68ae0" : CONFIG.PALETTE.brassDim;
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeRect(x, y, w, h);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = isWarn ? "#e8b4f0" : CONFIG.PALETTE.parchment;
+    ctx.font = "600 12px Georgia, serif";
+    const status = !level.contamination.enabled
+      ? "Spore Drift: NONE (Level 1)"
+      : isWarn
+        ? `CONTAMINATED (${Math.round(state.contaminationLevel)}%)`
+        : `Spore Drift: ${Math.round(state.contaminationLevel)}%`;
+    ctx.fillText(status, x + 12, y + 29);
     ctx.restore();
   }
 
