@@ -723,6 +723,9 @@ class ConservatoryScene {
     this.drawSpores(ctx, state);
     this.drawAstrolabe(ctx, state, level);
     this.drawCrystalBeamPayload(ctx, state);
+    if (state.contaminationLevel > 35) {
+      this.drawContaminationVignette(ctx, w, h, state);
+    }
     this.drawHeader(ctx, w, level);
     this.drawTriangulationHUD(ctx, state, level);
     this.drawEnergyHUD(ctx, w, state);
@@ -782,6 +785,15 @@ class ConservatoryScene {
     ctx.beginPath();
     ctx.arc(moonX + 8, moonY - 5, 19, 0, Math.PI * 2);
     ctx.fill();
+    // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
 
     // Twinkling stars
@@ -793,6 +805,15 @@ class ConservatoryScene {
       ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
       ctx.fill();
     }
+    // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
   }
 
@@ -840,6 +861,15 @@ class ConservatoryScene {
     ctx.strokeStyle = CONFIG.PALETTE.brassDim;
     ctx.lineWidth = 1.2;
     ctx.strokeRect(24, 24, w - 48, h - 48);
+    // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
   }
 
@@ -903,6 +933,15 @@ class ConservatoryScene {
       ctx.fillRect(lx - 100, ly - 100, 200, 200);
     }
 
+    // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
   }
 
@@ -940,8 +979,26 @@ class ConservatoryScene {
       ctx.beginPath();
       ctx.arc(88, -204, 4.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
+      // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
     }
+    // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
   }
 
@@ -972,6 +1029,15 @@ class ConservatoryScene {
     ctx.moveTo(cx + 95, baseY - 34);
     ctx.lineTo(cx + 42, CONFIG.ASTROLABE.centerY + 185);
     ctx.stroke();
+    // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
   }
 
@@ -1006,6 +1072,15 @@ class ConservatoryScene {
       ctx.arc(sx, sy, 10, 0, Math.PI * 2);
       ctx.stroke();
     });
+    // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
   }
 
@@ -1017,6 +1092,15 @@ class ConservatoryScene {
       ctx.arc(mote.x, mote.y, mote.radius, 0, Math.PI * 2);
       ctx.fill();
     }
+    // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
   }
 
@@ -1050,7 +1134,16 @@ class ConservatoryScene {
       ctx.moveTo(ring.radius - 8, 0);
       ctx.lineTo(ring.radius + 8, 0);
       ctx.stroke();
-      ctx.restore();
+      // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
 
       ctx.save();
       ctx.rotate(angle);
@@ -1108,13 +1201,31 @@ class ConservatoryScene {
       ctx.closePath();
       ctx.fill();
 
-      ctx.restore();
+      // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
     });
 
     // Triangulation core
     ctx.fillStyle = state.allRingsAligned ? CONFIG.PALETTE.crystal : CONFIG.PALETTE.brass;
     ctx.beginPath();
     ctx.arc(0, 0, 9, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
     ctx.fill();
 
     ctx.restore();
@@ -1130,6 +1241,15 @@ class ConservatoryScene {
     ctx.fillStyle = CONFIG.PALETTE.mutedText;
     ctx.font = "14px Georgia, serif";
     ctx.fillText(`${level.name} — ${level.subtitle}`, w / 2, 84);
+    // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
   }
 
@@ -1166,6 +1286,15 @@ class ConservatoryScene {
       ctx.fillText(label, ctrl.x + ctrl.w / 2, ctrl.y + ctrl.h / 2);
     }
 
+    // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
   }
 
@@ -1182,6 +1311,15 @@ class ConservatoryScene {
     ctx.fillStyle = CONFIG.PALETTE.mutedText;
     ctx.font = "15px Georgia, serif";
     ctx.fillText("Press P or Esc to resume • Press R to restart", w / 2, h / 2 + 20);
+    // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
   }
 
@@ -1216,6 +1354,15 @@ class ConservatoryScene {
       ctx.arc(tx, ty, aligned ? 4.5 : 3, 0, Math.PI * 2);
       ctx.fill();
     });
+    // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
   }
 
@@ -1260,6 +1407,15 @@ class ConservatoryScene {
       ? `VALID LOCK (${state.triangulation.convergence}%)`
       : `CONVERGENCE: ${state.triangulation.convergence}%`;
     ctx.fillText(statusText, x + 12, y + 114);
+    // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
   }
 
@@ -1289,6 +1445,15 @@ class ConservatoryScene {
     ctx.fillRect(x + 12, y + 36, boxW - 24, 12);
     ctx.fillStyle = isLow ? "#e06d53" : CONFIG.PALETTE.brass;
     ctx.fillRect(x + 12, y + 36, (boxW - 24) * pct, 12);
+    // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
   }
 
@@ -1322,6 +1487,15 @@ class ConservatoryScene {
       x + 12,
       y + 40
     );
+    // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
   }
 
@@ -1384,6 +1558,15 @@ class ConservatoryScene {
     ctx.fill();
     ctx.stroke();
 
+    // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
 
     // Stability & beam inclination indicator
@@ -1397,6 +1580,15 @@ class ConservatoryScene {
       bx,
       by + 28
     );
+    // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
   }
 
@@ -1419,6 +1611,15 @@ class ConservatoryScene {
       ctx.arc(s.x, s.y, 4, 0, Math.PI * 2);
       ctx.fill();
     }
+    // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
   }
 
@@ -1445,6 +1646,15 @@ class ConservatoryScene {
         ? `CONTAMINATED (${Math.round(state.contaminationLevel)}%)`
         : `Spore Drift: ${Math.round(state.contaminationLevel)}%`;
     ctx.fillText(status, x + 12, y + 29);
+    // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
   }
 
@@ -1470,6 +1680,15 @@ class ConservatoryScene {
     ctx.fillStyle = CONFIG.PALETTE.parchment;
     ctx.font = "12px Georgia, serif";
     ctx.fillText(tip, CONFIG.LOGICAL_WIDTH / 2, 114);
+    // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
   }
 
@@ -1503,6 +1722,27 @@ class ConservatoryScene {
       w / 2,
       h / 2 + 44
     );
+    // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  drawContaminationVignette(ctx, w, h, state) {
+    const intensity = Math.min(0.22, ((state.contaminationLevel - 35) / 65) * 0.22);
+    const pulse = 0.85 + 0.15 * Math.sin(state.elapsedTime * 3.2);
+    ctx.save();
+    const grad = ctx.createRadialGradient(w / 2, h / 2, h * 0.35, w / 2, h / 2, w * 0.65);
+    grad.addColorStop(0, "rgba(0, 0, 0, 0)");
+    grad.addColorStop(1, `rgba(180, 95, 195, ${(intensity * pulse).toFixed(3)})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
     ctx.restore();
   }
 
@@ -1524,6 +1764,15 @@ class ConservatoryScene {
     ctx.fillStyle = CONFIG.PALETTE.parchment;
     ctx.font = "15px Georgia, serif";
     ctx.fillText(subtitle, w / 2, h / 2 + 20);
+    // Specular reflection facet on crystal
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 4, cy - 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
   }
 }
