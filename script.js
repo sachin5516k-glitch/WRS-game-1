@@ -50,6 +50,13 @@ const CONFIG = Object.freeze({
     safeAngleThreshold: 0.08,
     criticalAngleThreshold: 0.2
   }),
+  ENERGY: Object.freeze({
+    max: 100,
+    rotateCostPerRad: 11,
+    snapCost: 3,
+    tiltCostPerSec: 5,
+    lowThreshold: 25
+  }),
   MOTE_COUNT: 28
 });
 
@@ -174,6 +181,7 @@ function createInitialGameState() {
       angularVel: 0,
       status: "balanced"
     },
+    energy: CONFIG.ENERGY.max,
     crystal: {
       offsetX: 0,
       vx: 0,
@@ -209,6 +217,7 @@ function resetLevelState(state) {
   state.beam.angle = 0;
   state.beam.angularVel = 0;
   state.beam.status = "balanced";
+  state.energy = CONFIG.ENERGY.max;
   state.crystal.offsetX = 0;
   state.crystal.vx = 0;
   state.crystal.fallY = 0;
@@ -334,10 +343,13 @@ class InputManager {
 
   triggerControl(controlId) {
     const step = (15 * Math.PI) / 180;
-    if (controlId === "rot-ccw" && !this.state.isPaused) {
+    const cost = step * CONFIG.ENERGY.rotateCostPerRad;
+    if (controlId === "rot-ccw" && !this.state.isPaused && this.state.energy >= cost) {
       this.state.ringDesiredAngles[this.state.selectedRingIndex] -= step;
-    } else if (controlId === "rot-cw" && !this.state.isPaused) {
+      this.state.energy = Math.max(0, this.state.energy - cost);
+    } else if (controlId === "rot-cw" && !this.state.isPaused && this.state.energy >= cost) {
       this.state.ringDesiredAngles[this.state.selectedRingIndex] += step;
+      this.state.energy = Math.max(0, this.state.energy - cost);
     } else if (controlId === "pause") {
       this.state.isPaused = !this.state.isPaused;
     } else if (controlId === "restart") {
@@ -357,12 +369,16 @@ class InputManager {
         ? -1
         : this.getHoveredRingIndex(pos.x, pos.y);
 
-      if (this.state.isDraggingRing && !this.state.isPaused) {
+      if (this.state.isDraggingRing && !this.state.isPaused && this.state.energy > 0) {
         const cx = CONFIG.ASTROLABE.centerX;
         const cy = CONFIG.ASTROLABE.centerY;
         const currentAngle = Math.atan2(pos.y - cy, pos.x - cx);
         const delta = shortestAngleDiff(this.state.dragLastPointerAngle, currentAngle);
-        this.state.ringDesiredAngles[this.state.selectedRingIndex] += delta;
+        const cost = Math.abs(delta) * CONFIG.ENERGY.rotateCostPerRad;
+        if (this.state.energy >= cost) {
+          this.state.ringDesiredAngles[this.state.selectedRingIndex] += delta;
+          this.state.energy = Math.max(0, this.state.energy - cost);
+        }
         this.state.dragLastPointerAngle = currentAngle;
       }
     });
@@ -431,7 +447,7 @@ class InputManager {
       if (e.code === "ArrowDown" || e.code === "KeyS") {
         this.state.selectedRingIndex = (this.state.selectedRingIndex + 1) % ringCount;
       }
-      if (e.code === "Space" || e.code === "Enter") {
+      if ((e.code === "Space" || e.code === "Enter") && this.state.energy >= CONFIG.ENERGY.snapCost) {
         const ring = LEVELS[this.state.currentLevelId].rings[this.state.selectedRingIndex];
         const diff = shortestAngleDiff(
           this.state.ringDesiredAngles[this.state.selectedRingIndex],
@@ -439,6 +455,7 @@ class InputManager {
         );
         if (Math.abs(diff) <= ring.tolerance * 1.8) {
           this.state.ringDesiredAngles[this.state.selectedRingIndex] = ring.targetAngle;
+          this.state.energy = Math.max(0, this.state.energy - CONFIG.ENERGY.snapCost);
         }
       }
     });
@@ -477,11 +494,17 @@ class ConservatoryScene {
     const rotSpeed = 1.65;
     const selected = state.selectedRingIndex;
 
-    if (state.keys.ArrowLeft || state.keys.KeyA || state.keys.KeyQ) {
-      state.ringDesiredAngles[selected] -= rotSpeed * dt;
-    }
-    if (state.keys.ArrowRight || state.keys.KeyD || state.keys.KeyE) {
-      state.ringDesiredAngles[selected] += rotSpeed * dt;
+    let rotDir = 0;
+    if (state.keys.ArrowLeft || state.keys.KeyA || state.keys.KeyQ) rotDir -= 1;
+    if (state.keys.ArrowRight || state.keys.KeyD || state.keys.KeyE) rotDir += 1;
+
+    if (rotDir !== 0 && state.energy > 0) {
+      const delta = rotDir * rotSpeed * dt;
+      const cost = Math.abs(delta) * CONFIG.ENERGY.rotateCostPerRad;
+      if (state.energy >= cost) {
+        state.ringDesiredAngles[selected] += delta;
+        state.energy = Math.max(0, state.energy - cost);
+      }
     }
 
     const smoothing = Math.min(1, dt * 12);
@@ -523,8 +546,16 @@ class ConservatoryScene {
     torque += weightTorque;
 
     // Player counter-tilt controls (Z / C or , / .)
-    if (state.keys.KeyZ || state.keys.Comma) torque -= 0.62;
-    if (state.keys.KeyC || state.keys.Period) torque += 0.62;
+    let tiltDir = 0;
+    if (state.keys.KeyZ || state.keys.Comma) tiltDir -= 1;
+    if (state.keys.KeyC || state.keys.Period) tiltDir += 1;
+    if (tiltDir !== 0 && state.energy > 0) {
+      const cost = CONFIG.ENERGY.tiltCostPerSec * dt;
+      if (state.energy >= cost) {
+        torque += tiltDir * 0.62;
+        state.energy = Math.max(0, state.energy - cost);
+      }
+    }
 
     // Celestial stabilization when all rings are aligned
     const springK = state.triangulation.valid ? 3.2 : 2.3;
@@ -589,6 +620,7 @@ class ConservatoryScene {
     this.drawCrystalBeamPayload(ctx, state);
     this.drawHeader(ctx, w, level);
     this.drawTriangulationHUD(ctx, state, level);
+    this.drawEnergyHUD(ctx, w, state);
     this.drawControlsHUD(ctx, state, level);
     if (state.isPaused) {
       this.drawPauseOverlay(ctx, w, h);
@@ -1106,6 +1138,35 @@ class ConservatoryScene {
       ? `VALID LOCK (${state.triangulation.convergence}%)`
       : `CONVERGENCE: ${state.triangulation.convergence}%`;
     ctx.fillText(statusText, x + 12, y + 114);
+    ctx.restore();
+  }
+
+  drawEnergyHUD(ctx, w, state) {
+    ctx.save();
+    const boxW = 220;
+    const boxH = 66;
+    const x = w - boxW - 44;
+    const y = 122;
+    const pct = Math.max(0, Math.min(1, state.energy / CONFIG.ENERGY.max));
+    const isLow = state.energy <= CONFIG.ENERGY.lowThreshold;
+
+    ctx.fillStyle = "rgba(12, 22, 19, 0.82)";
+    ctx.strokeStyle = isLow ? "#e06d53" : CONFIG.PALETTE.brassDim;
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(x, y, boxW, boxH);
+    ctx.strokeRect(x, y, boxW, boxH);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = isLow ? "#f29e74" : CONFIG.PALETTE.parchment;
+    ctx.font = "600 13px Georgia, serif";
+    const label = state.energy <= 0 ? "Energy: DEPLETED" : `Adjustment Energy: ${Math.round(state.energy)}%`;
+    ctx.fillText(label, x + 12, y + 22);
+
+    // Energy bar
+    ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+    ctx.fillRect(x + 12, y + 36, boxW - 24, 12);
+    ctx.fillStyle = isLow ? "#e06d53" : CONFIG.PALETTE.brass;
+    ctx.fillRect(x + 12, y + 36, (boxW - 24) * pct, 12);
     ctx.restore();
   }
 
