@@ -55,6 +55,59 @@ export class DelayedShadow {
     }
 }
 
+export class SnowCornice {
+    constructor(x, y, width = 48, cycleDelay = 4.0) {
+        this.x = x;
+        this.y = y;
+        this.width = width;
+        this.height = 18;
+        this.cycleDelay = cycleDelay;
+        this.timer = 0;
+        this.phase = 'idle'; // idle | warning | falling | cooldown
+        this.fallY = y;
+        this.fallSpeed = 280;
+    }
+
+    update(dt) {
+        this.timer += dt;
+        if (this.phase === 'idle' && this.timer >= this.cycleDelay) {
+            this.phase = 'warning';
+            this.timer = 0;
+        } else if (this.phase === 'warning' && this.timer >= 1.2) {
+            this.phase = 'falling';
+            this.fallY = this.y;
+            this.timer = 0;
+        } else if (this.phase === 'falling') {
+            this.fallY += this.fallSpeed * dt;
+            if (this.fallY > 460) {
+                this.phase = 'cooldown';
+                this.timer = 0;
+            }
+        } else if (this.phase === 'cooldown' && this.timer >= 1.5) {
+            this.phase = 'idle';
+            this.timer = 0;
+        }
+    }
+
+    getHitbox() {
+        return { x: this.x + 4, y: this.fallY, width: this.width - 8, height: this.height };
+    }
+
+    render(ctx) {
+        const shake = this.phase === 'warning' ? (Math.random() - 0.5) * 4 : 0;
+        ctx.fillStyle = '#e8f4fc';
+        ctx.fillRect(Math.floor(this.x + shake), this.y, this.width, 12);
+
+        if (this.phase === 'warning') {
+            ctx.fillStyle = 'rgba(255, 107, 53, 0.75)';
+            ctx.fillRect(this.x, this.y + 12, this.width, 4);
+        } else if (this.phase === 'falling') {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(this.x + 4, Math.floor(this.fallY), this.width - 8, this.height);
+        }
+    }
+}
+
 export class HazardManager {
     constructor() {
         this.shadow = new DelayedShadow(3.0);
@@ -66,9 +119,16 @@ export class HazardManager {
         this.cornices = [];
     }
 
+    loadCornices(list = []) {
+        this.cornices = list.map((c) => new SnowCornice(c.x, c.y, c.width, c.cycleDelay));
+    }
+
     update(dt, elapsed = 0, player = null) {
         if (player) {
             this.shadow.update(elapsed, player);
+        }
+        for (const cornice of this.cornices) {
+            cornice.update(dt);
         }
     }
 
@@ -76,10 +136,18 @@ export class HazardManager {
         if (this.shadow.active && physics.checkAABB(player, this.shadow)) {
             return 'shadow';
         }
+        for (const cornice of this.cornices) {
+            if (cornice.phase === 'falling' && physics.checkAABB(player, cornice.getHitbox())) {
+                return 'cornice';
+            }
+        }
         return null;
     }
 
     render(ctx) {
         this.shadow.render(ctx);
+        for (const cornice of this.cornices) {
+            cornice.render(ctx);
+        }
     }
 }
