@@ -108,6 +108,7 @@ const LEVELS = Object.freeze({
     name: "Nocturne Observatory",
     subtitle: "Level 2 — Lunar & Bryophyte Resonance",
     dawnDuration: 75,
+    coupledRings: true,
     ambientTint: "rgba(84, 120, 168, 0.1)",
     contamination: { enabled: true, maxSpores: 7, spawnInterval: 2.0 },
     rings: [
@@ -449,6 +450,10 @@ class InputManager {
         resetLevelState(this.state);
         return;
       }
+      if (e.code === "KeyN" && this.state.phase === "won" && this.state.currentLevelId === 1) {
+        switchLevel(this.state, 2);
+        return;
+      }
 
       if (this.state.isPaused) {
         return;
@@ -529,6 +534,9 @@ class ConservatoryScene {
       const cost = Math.abs(delta) * CONFIG.ENERGY.rotateCostPerRad * energyMult;
       if (state.energy >= cost) {
         state.ringDesiredAngles[selected] += delta;
+        if (level.coupledRings && selected === 0 && state.ringDesiredAngles.length > 1) {
+          state.ringDesiredAngles[1] -= delta * 0.25;
+        }
         state.energy = Math.max(0, state.energy - cost);
       }
     }
@@ -1467,7 +1475,12 @@ class ConservatoryScene {
     ctx.textAlign = "center";
     ctx.fillStyle = CONFIG.PALETTE.crystal;
     ctx.font = "600 30px Georgia, serif";
-    ctx.fillText("Star Triangulation Complete!", w / 2, h / 2 - 22);
+    const isFinale = state.currentLevelId === 2;
+    ctx.fillText(
+      isFinale ? "Herbarium Astrolabe G1039 — Mastered!" : "Star Triangulation Complete!",
+      w / 2,
+      h / 2 - 22
+    );
 
     ctx.fillStyle = CONFIG.PALETTE.parchment;
     ctx.font = "15px Georgia, serif";
@@ -1479,7 +1492,11 @@ class ConservatoryScene {
 
     ctx.fillStyle = CONFIG.PALETTE.mutedText;
     ctx.font = "14px Georgia, serif";
-    ctx.fillText("Press R to replay", w / 2, h / 2 + 44);
+    ctx.fillText(
+      isFinale ? "Press R to replay Level 2" : "Press N for Level 2 (Nocturne Observatory)  •  Press R to replay",
+      w / 2,
+      h / 2 + 44
+    );
     ctx.restore();
   }
 
