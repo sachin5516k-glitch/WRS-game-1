@@ -71,7 +71,8 @@ body {
     background: #2c6e91;
 }
 
-#main-menu {
+#main-menu,
+#state-overlay {
     position: absolute;
     inset: 0;
     background: rgba(7, 20, 38, 0.58);
@@ -79,6 +80,7 @@ body {
     justify-content: center;
     align-items: center;
     padding: 24px;
+    transition: opacity 0.2s ease;
 }
 
 .menu-panel {
